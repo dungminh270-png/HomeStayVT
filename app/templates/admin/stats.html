@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="container">
+  <div class="page-header">
+    <h1 class="page-title">Thống kê doanh thu và hoa hồng</h1>
+    <div class="flex gap-8" style="flex-wrap:wrap;">
+      <input type="date" class="form-control" value="2026-11-01" style="width:auto;">
+      <input type="date" class="form-control" value="2026-11-30" style="width:auto;">
+      <select class="form-control" style="width:auto;">
+        <option>Gom nhóm: Khu vực</option>
+        <option>Gom nhóm: Chủ nhà</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="kpi-grid" style="grid-template-columns:repeat(5, 1fr);">
+    <div class="kpi-card">
+      <div class="kpi-card__label">Lượt đặt</div>
+      <div class="kpi-card__value">248</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-card__label">Tổng giá trị giao dịch</div>
+      <div class="kpi-card__value" style="font-size:20px;">312.400.000đ</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-card__label">Hoa hồng (10%)</div>
+      <div class="kpi-card__value kpi-card__value--primary" style="font-size:20px;">31.240.000đ</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-card__label">Lượt hủy</div>
+      <div class="kpi-card__value">17</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-card__label">Tranh chấp</div>
+      <div class="kpi-card__value">5</div>
+    </div>
+  </div>
+
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Khu vực</th>
+          <th>Lượt đặt</th>
+          <th>Giá trị giao dịch</th>
+          <th>Hoa hồng</th>
+          <th>Hủy / Tranh chấp</th>
+          <th style="width:180px;">Tỷ trọng hoa hồng</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in regions %}
+          <tr>
+            <td class="fw-700">{{ r.khuVuc }}</td>
+            <td>{{ r.bookings }}</td>
+            <td>{{ r.gross|vnd }}</td>
+            <td class="fw-700 text-primary">{{ r.commission|vnd }}</td>
+            <td class="text-muted">{{ r.cancel_dispute }}</td>
+            <td>
+              <div class="progress-track">
+                <div class="progress-fill" style="width:{{ r.pct }}%;"></div>
+              </div>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

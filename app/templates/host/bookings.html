@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="container">
+  <div class="page-header">
+    <h1 class="page-title">Yêu cầu đặt phòng</h1>
+  </div>
+
+  <div class="tabs">
+    <a href="/host/bookings?tab=pending" class="tab {{ 'active' if tab == 'pending' else '' }}">Chờ duyệt ({{ counts.pending }})</a>
+    <a href="/host/bookings?tab=approved" class="tab {{ 'active' if tab == 'approved' else '' }}">Đã xác nhận ({{ counts.approved }})</a>
+    <a href="/host/bookings?tab=rejected" class="tab {{ 'active' if tab == 'rejected' else '' }}">Đã từ chối / Hủy ({{ counts.rejected }})</a>
+  </div>
+
+  {% if bookings %}
+    <div class="split-layout">
+      <div class="list-panel">
+        {% for b in bookings %}
+          <a href="/host/bookings?tab={{ tab }}&selected={{ b.maDatPhong }}"
+             class="list-item {{ 'active' if active_booking and b.maDatPhong == active_booking.maDatPhong else '' }}">
+            <div class="list-item__head">
+              <span class="list-item__title">{{ b.maDatPhong }} · {{ b.tenHomestay }}</span>
+              <span class="badge {{ 'badge--amber' if b.trangThaiPhieu == 'Chờ chủ nhà duyệt' else ('badge--green' if b.trangThaiPhieu in ('Đã xác nhận', 'Hoàn tất') else 'badge--gray') }}">
+                {{ b.trangThaiPhieu }}
+              </span>
+            </div>
+            <div class="list-item__sub">{{ b.tenKhachThue }} · {{ b.ngayNhanPhong }} → {{ b.ngayTraPhong }}</div>
+          </a>
+        {% endfor %}
+      </div>
+
+      {% if active_booking %}
+        <div class="card">
+          <div class="flex-between mb-16">
+            <div>
+              <h2 class="section-title" style="margin-bottom:4px;">Phiếu {{ active_booking.maDatPhong }} — {{ active_booking.tenHomestay }}</h2>
+              <p class="text-sm text-muted">Khách thuê: <strong>{{ active_booking.tenKhachThue }}</strong> ({{ active_booking.sdtKhachThue }})</p>
+            </div>
+            <span class="badge {{ 'badge--amber' if active_booking.trangThaiPhieu == 'Chờ chủ nhà duyệt' else ('badge--green' if active_booking.trangThaiPhieu in ('Đã xác nhận', 'Hoàn tất') else 'badge--gray') }}">
+              {{ active_booking.trangThaiPhieu }}
+            </span>
+          </div>
+
+          <div class="card card--soft mb-16">
+            <div class="summary-row">
+              <span class="text-muted">Thời gian lưu trú</span>
+              <span class="fw-600">{{ active_booking.ngayNhanPhong }} ({{ active_booking.gioNhanPhong }}) → {{ active_booking.ngayTraPhong }} ({{ active_booking.soDemLuuTru }} đêm)</span>
+            </div>
+            <div class="summary-row">
+              <span class="text-muted">Số lượng khách</span>
+              <span>{{ active_booking.soLuongKhach }} khách</span>
+            </div>
+            <div class="summary-row">
+              <span class="text-muted">Yêu cầu đặc biệt</span>
+              <span>{{ active_booking.yeuCauDacBiet or "Không có" }}</span>
+            </div>
+            <div class="summary-row">
+              <span class="text-muted">Tiền phòng đã thanh toán</span>
+              <span>{{ active_booking.tongTien|vnd }}</span>
+            </div>
+            <div class="summary-row">
+              <span class="text-muted">Hoa hồng nền tảng (10%)</span>
+              <span>-{{ active_booking.hoaHongNenTang|vnd }}</span>
+            </div>
+            <div class="summary-row summary-row--total">
+              <span>Chủ nhà thực nhận sau lưu trú</span>
+              <span>{{ active_booking.soTienThucNhan|vnd }}</span>
+            </div>
+          </div>
+
+          {% if tab == "pending" %}
+            <form method="post" action="/host/bookings/{{ active_booking.maDatPhong }}/action">
+              <div class="form-group">
+                <label class="form-label">Lý do từ chối <span class="text-muted">(bắt buộc nếu chọn Từ chối)</span></label>
+                <input type="text" name="ly_do" class="form-control" placeholder="Nhập lý do từ chối nếu không thể đón khách...">
+              </div>
+              <div class="flex gap-12">
+                <button type="submit" name="decision" value="approve" class="btn btn--primary">Xác nhận đặt phòng</button>
+                <button type="submit" name="decision" value="reject" class="btn btn--danger">Từ chối yêu cầu</button>
+              </div>
+            </form>
+          {% elif active_booking.lyDoTuChoiHuy %}
+            <div class="alert alert--warning">Lý do: {{ active_booking.lyDoTuChoiHuy }}</div>
+          {% endif %}
+        </div>
+      {% endif %}
+    </div>
+  {% else %}
+    <div class="card card--soft" style="text-align:center; padding:44px;">
+      <p class="text-muted">Không có phiếu đặt phòng nào trong mục này.</p>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

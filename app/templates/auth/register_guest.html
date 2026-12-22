@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="container">
+  <div class="auth-wrap">
+    <div class="auth-card">
+      <h1 class="page-title" style="font-size:22px;">Đăng ký tài khoản Khách thuê</h1>
+      <p class="page-subtitle mb-24">Tạo tài khoản miễn phí để đặt homestay và quản lý chuyến đi.</p>
+
+      <form method="post" action="/register">
+        <div class="form-group">
+          <label class="form-label">Họ và tên *</label>
+          <input type="text" name="ho_ten" class="form-control" placeholder="Nguyễn Văn A" required>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Email *</label>
+          <input type="email" name="email" class="form-control" placeholder="email@domain.com" required>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Số điện thoại *</label>
+          <input type="tel" name="so_dien_thoai" class="form-control" placeholder="0901 234 567" required>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Số CCCD</label>
+          <input type="text" name="so_cccd" class="form-control" placeholder="079200xxxxxx (tùy chọn)" maxlength="12">
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Mật khẩu *</label>
+            <input type="password" name="mat_khau" class="form-control" placeholder="Tối thiểu 8 ký tự" required>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Xác nhận mật khẩu *</label>
+            <input type="password" name="xac_nhan" class="form-control" placeholder="Nhập lại mật khẩu" required>
+          </div>
+        </div>
+
+        <button type="submit" class="btn btn--primary btn--block btn--lg mt-8">Tạo tài khoản</button>
+      </form>
+
+      <div class="mt-24 text-sm text-muted" style="text-align:center;">
+        Đã có tài khoản? <a href="/login" class="text-primary fw-600">Đăng nhập</a> ·
+        <a href="/register/host" class="text-primary fw-600">Đăng ký làm Chủ nhà</a>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

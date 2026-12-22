@@ -1,0 +1,22 @@
+"""VT Homestay — FastAPI Application Entry Point."""
+
+from pathlib import Path
+from fastapi import FastAPI
+from fastapi.staticfiles import StaticFiles
+
+from app.routers import admin, auth, guest, host
+
+BASE_DIR = Path(__file__).resolve().parent
+
+app = FastAPI(
+    title="VT Homestay",
+    description="Nền tảng đặt phòng homestay — Phần nền UI & Mock Data (sẵn sàng kết nối SQL Server).",
+    version="0.1.0",
+)
+
+app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="static")
+
+app.include_router(auth.router)
+app.include_router(guest.router)
+app.include_router(host.router)
+app.include_router(admin.router)

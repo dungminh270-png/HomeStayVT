@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="container">
+  <div class="page-header">
+    <div>
+      <h1 class="page-title">Xin chào, Quản trị viên</h1>
+      <p class="page-subtitle">Chọn một chức năng để vận hành hệ thống VŨNG TÀU HOMESTAY.</p>
+    </div>
+    <a href="/" class="btn btn--outline">Xem trang đặt phòng</a>
+  </div>
+
+  <div class="kpi-grid">
+    <div class="kpi-card">
+      <div class="kpi-card__label">Bài đăng chờ duyệt</div>
+      <div class="kpi-card__value kpi-card__value--primary">{{ counts.pending_listings }}</div>
+      <div class="kpi-card__sub"><a href="/admin/moderation" class="text-primary">Đi tới kiểm duyệt →</a></div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-card__label">Chủ nhà chờ xác minh</div>
+      <div class="kpi-card__value">{{ counts.pending_hosts }}</div>
+      <div class="kpi-card__sub"><a href="/admin/accounts?filter=pending" class="text-primary">Xác minh CCCD →</a></div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-card__label">Tranh chấp đang mở</div>
+      <div class="kpi-card__value">{{ counts.open_disputes }}</div>
+      <div class="kpi-card__sub"><a href="/admin/disputes" class="text-primary">Xử lý ngay →</a></div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-card__label">Hoa hồng tháng này (10%)</div>
+      <div class="kpi-card__value kpi-card__value--primary">31.240.000đ</div>
+      <div class="kpi-card__sub"><a href="/admin/stats" class="text-primary">Xem thống kê →</a></div>
+    </div>
+  </div>
+
+  <div class="form-row">
+    <div class="card">
+      <div class="flex-between mb-16">
+        <h2 class="section-title" style="margin:0;">Bài đăng chờ kiểm duyệt</h2>
+        <a href="/admin/moderation" class="text-sm text-primary fw-600">Xem tất cả →</a>
+      </div>
+      {% if pending_listings %}
+        <div style="display:flex; flex-direction:column; gap:10px;">
+          {% for p in pending_listings %}
+            <div class="card card--soft flex-between" style="padding:14px;">
+              <div>
+                <div class="fw-700">{{ p.tenHomestay }}</div>
+                <div class="text-xs text-muted">Chủ nhà {{ p.tenChuNha }} · {{ p.khuVuc }} · {{ p.giaPhongDem|vnd }}/đêm</div>
+              </div>
+              <a href="/admin/moderation?tab=pending&selected={{ p.maPhong }}" class="btn btn--primary btn--sm">Kiểm duyệt</a>
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p class="text-sm text-muted">Không còn bài đăng nào chờ duyệt.</p>
+      {% endif %}
+    </div>
+
+    <div class="card">
+      <div class="flex-between mb-16">
+        <h2 class="section-title" style="margin:0;">Đơn tranh chấp cần xử lý</h2>
+        <a href="/admin/disputes" class="text-sm text-primary fw-600">Xem tất cả →</a>
+      </div>
+      {% if open_disputes %}
+        <div style="display:flex; flex-direction:column; gap:10px;">
+          {% for d in open_disputes %}
+            <div class="card card--soft flex-between" style="padding:14px;">
+              <div>
+                <div class="fw-700">{{ d.maKhieuNai }} · {{ d.loaiKhieuNai }}</div>
+                <div class="text-xs text-muted">{{ d.tenHomestay }} · Tạm giữ {{ d.tongTienTamGiu|vnd }}</div>
+              </div>
+              <a href="/admin/disputes?selected={{ d.maKhieuNai }}" class="btn btn--outline btn--sm">Xem đơn</a>
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p class="text-sm text-muted">Không có tranh chấp nào đang mở.</p>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

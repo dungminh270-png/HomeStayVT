@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="hero-banner">
+  <div class="container">
+    <h1>Tìm nơi nghỉ ngơi ấm áp như ở nhà</h1>
+    <p>Đặt homestay trực tiếp từ chủ nhà đã xác minh. Lịch phòng cập nhật tức thì, tiền phòng được tạm giữ an toàn.</p>
+
+    <form method="get" action="/" class="search-bar">
+      <div class="search-field">
+        <label>Điểm đến / Tên homestay</label>
+        <input type="text" name="khu_vuc" placeholder="Vũng Tàu, Đà Lạt, Hội An..." value="{{ khu_vuc }}">
+      </div>
+      <div class="search-field">
+        <label>Ngày nhận phòng</label>
+        <input type="date" name="checkin" value="2026-12-26">
+      </div>
+      <div class="search-field">
+        <label>Ngày trả phòng</label>
+        <input type="date" name="checkout" value="2026-12-28">
+      </div>
+      <div class="search-field">
+        <label>Số khách</label>
+        <select name="khach">
+          <option value="0" {{ 'selected' if khach == 0 else '' }}>Tất cả</option>
+          {% for n in [1, 2, 3, 4, 6, 8] %}
+            <option value="{{ n }}" {{ 'selected' if khach == n else '' }}>{{ n }}+ khách</option>
+          {% endfor %}
+        </select>
+      </div>
+      <button type="submit" class="btn btn--primary btn--lg" style="border-radius:10px;">Tìm kiếm</button>
+    </form>
+  </div>
+</section>
+
+<div class="container">
+  <div class="flex-between mb-16" style="flex-wrap:wrap; gap:12px;">
+    <div class="chips">
+      <a href="/" class="chip {{ 'active' if not khu_vuc and not loai_phong else '' }}">Tất cả</a>
+      {% for kv in khu_vuc_options %}
+        <a href="/?khu_vuc={{ kv }}" class="chip {{ 'active' if khu_vuc == kv else '' }}">{{ kv }}</a>
+      {% endfor %}
+      <a href="/?loai_phong=Nguyên+căn" class="chip {{ 'active' if loai_phong == 'Nguyên căn' else '' }}">Nguyên căn</a>
+      <a href="/?loai_phong=Căn+hộ" class="chip {{ 'active' if loai_phong == 'Căn hộ' else '' }}">Căn hộ</a>
+    </div>
+
+    <form method="get" action="/" class="flex-center gap-8">
+      {% if khu_vuc %}<input type="hidden" name="khu_vuc" value="{{ khu_vuc }}">{% endif %}
+      {% if khach %}<input type="hidden" name="khach" value="{{ khach }}">{% endif %}
+      <span class="text-sm text-muted">Sắp xếp:</span>
+      <select name="sap_xep" class="form-control" style="width:auto; padding:6px 12px;" onchange="this.form.submit()">
+        <option value="pho_bien" {{ 'selected' if sap_xep == 'pho_bien' else '' }}>Phổ biến</option>
+        <option value="danh_gia" {{ 'selected' if sap_xep == 'danh_gia' else '' }}>Đánh giá cao nhất</option>
+        <option value="gia_tang" {{ 'selected' if sap_xep == 'gia_tang' else '' }}>Giá thấp đến cao</option>
+        <option value="gia_giam" {{ 'selected' if sap_xep == 'gia_giam' else '' }}>Giá cao đến thấp</option>
+      </select>
+    </form>
+  </div>
+
+  <p class="text-sm text-muted mb-16"><strong>{{ listings|length }}</strong> homestay</p>
+
+  {% if listings %}
+    <div class="homestay-grid">
+      {% for item in listings %}
+        <a href="/homestays/{{ item.maPhong }}" class="homestay-card">
+          <div class="homestay-card__img">
+            <span class="homestay-card__tag">{{ item.khuVuc }} · {{ item.loaiPhong }}</span>
+            <span>{{ item.hinhAnh[0] if item.hinhAnh else item.tenHomestay }}</span>
+          </div>
+          <div class="homestay-card__body">
+            <div class="homestay-card__top">
+              <div class="homestay-card__title">{{ item.tenHomestay }}</div>
+              <div class="homestay-card__rating">★ {{ "%.1f"|format(item.diemDanhGiaTB) }}</div>
+            </div>
+            <div class="homestay-card__meta">{{ item.diaChi }}</div>
+            <div class="homestay-card__meta">
+              Tối đa {{ item.sucChuaToiDa }} khách · {{ item.soPhongNgu }} phòng ngủ · {{ item.soGiuong }} giường
+            </div>
+            <div class="homestay-card__footer">
+              <div class="homestay-card__price">{{ item.giaPhongDem|vnd }} <span>/ đêm</span></div>
+              <span class="text-xs text-primary fw-600">Xem chi tiết →</span>
+            </div>
+          </div>
+        </a>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="card card--soft" style="text-align:center; padding:48px;">
+      <p class="fw-600 mb-8">Không tìm thấy homestay phù hợp với bộ lọc hiện tại.</p>
+      <a href="/" class="btn btn--outline btn--sm">Xóa bộ lọc</a>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

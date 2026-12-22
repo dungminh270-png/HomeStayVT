@@ -1,0 +1,153 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="container">
+  <div class="page-header">
+    <h1 class="page-title">Xử lý tranh chấp</h1>
+  </div>
+
+  <div class="tabs">
+    <a href="/admin/disputes?tab=pending" class="tab {{ 'active' if tab == 'pending' else '' }}">Chờ xử lý ({{ counts.pending }})</a>
+    <a href="/admin/disputes?tab=waiting" class="tab {{ 'active' if tab == 'waiting' else '' }}">Chờ giải trình ({{ counts.waiting }})</a>
+    <a href="/admin/disputes?tab=resolved" class="tab {{ 'active' if tab == 'resolved' else '' }}">Đã xử lý ({{ counts.resolved }})</a>
+  </div>
+
+  {% if disputes %}
+    <div class="split-layout">
+      <div class="list-panel">
+        {% for d in disputes %}
+          <a href="/admin/disputes?tab={{ tab }}&selected={{ d.maKhieuNai }}"
+             class="list-item {{ 'active' if active and d.maKhieuNai == active.maKhieuNai else '' }}">
+            <div class="list-item__head">
+              <span class="list-item__title">{{ d.maKhieuNai }}</span>
+              <span class="badge {{ 'badge--green' if d.trangThaiXuLy == 'Đã xử lý' else 'badge--amber' }}">{{ d.trangThaiXuLy }}</span>
+            </div>
+            <div class="list-item__sub">{{ d.loaiKhieuNai }} · {{ d.tenHomestay }}</div>
+          </a>
+        {% endfor %}
+      </div>
+
+      {% if active %}
+        <div class="card">
+          <div class="flex-between mb-16">
+            <div>
+              <h2 class="section-title" style="margin-bottom:4px;">Đơn {{ active.maKhieuNai }}</h2>
+              <p class="text-sm text-muted">
+                Khách thuê {{ active.tenKhachThue }} · phiếu {{ active.maDatPhong }} · gửi {{ active.ngayGui }}
+              </p>
+            </div>
+            <span class="badge {{ 'badge--green' if active.trangThaiXuLy == 'Đã xử lý' else 'badge--amber' }}">{{ active.trangThaiXuLy }}</span>
+          </div>
+
+          <div class="form-row mb-16">
+            <div>
+              <div class="fw-700 text-sm mb-8">Nội dung khiếu nại</div>
+              <p class="text-sm mb-8">{{ active.noiDung }}</p>
+              <div class="img-placeholder-grid" style="grid-template-columns:repeat(2, 110px); margin:8px 0 0;">
+                <div class="img-placeholder" style="height:64px; font-size:12px;">Ảnh 1</div>
+                <div class="img-placeholder" style="height:64px; font-size:12px;">Ảnh 2</div>
+              </div>
+            </div>
+            <div>
+              <div class="fw-700 text-sm mb-8">Giải trình của chủ nhà ({{ active.tenChuNha }})</div>
+              {% if active.giaiTrinhBenBiKhieuNai %}
+                <p class="text-sm">{{ active.giaiTrinhBenBiKhieuNai }}</p>
+              {% else %}
+                <p class="text-sm text-muted">Chưa có giải trình</p>
+                {% if active.hanGiaiTrinh %}
+                  <span class="badge badge--amber mt-8">Hạn phản hồi: {{ active.hanGiaiTrinh }}</span>
+                {% endif %}
+              {% endif %}
+            </div>
+          </div>
+
+          <div class="summary-row" style="border-top:1px solid var(--border); border-bottom:1px solid var(--border); padding:12px 0; margin-bottom:16px;">
+            <span class="text-muted">Tiền phòng đang tạm giữ</span>
+            <span class="fw-700 text-primary">{{ active.tongTienTamGiu|vnd }}</span>
+          </div>
+
+          {% if tab == "pending" %}
+            <form method="post" action="/admin/disputes/{{ active.maKhieuNai }}/resolve">
+              <div class="fw-700 text-sm mb-8">Quyết định</div>
+              <div class="chips mb-16" id="decisionChips">
+                {% for opt in ["Hoàn toàn bộ", "Hoàn một phần", "Không hoàn"] %}
+                  <label class="chip {{ 'active' if loop.first else '' }}" style="cursor:pointer;">
+                    <input type="radio" name="quyet_dinh" value="{{ opt }}" {{ 'checked' if loop.first else '' }} style="display:none;"
+                           onchange="selectDecision('{{ opt }}', {{ active.tongTienTamGiu }})">
+                    {{ opt }}
+                  </label>
+                {% endfor %}
+              </div>
+
+              <div class="form-row">
+                <div class="form-group">
+                  <label class="form-label">Số tiền hoàn khách (VNĐ)</label>
+                  <input type="number" name="so_tien_hoan" id="refundInput" class="form-control"
+                         value="{{ active.tongTienTamGiu }}" min="0" max="{{ active.tongTienTamGiu }}" required>
+                </div>
+                <div class="form-group">
+                  <label class="form-label">Lý do quyết định *</label>
+                  <input type="text" name="ly_do" class="form-control" placeholder="Phòng sai mô tả so với bài đăng..." required>
+                </div>
+              </div>
+
+              <div class="flex gap-12" style="justify-content:flex-end;">
+                <button type="submit" formaction="/admin/disputes/{{ active.maKhieuNai }}/request-explain" formnovalidate class="btn btn--outline">
+                  Yêu cầu chủ nhà giải trình
+                </button>
+                <button type="submit" class="btn btn--primary">Xác nhận & Lập biên bản</button>
+              </div>
+            </form>
+          {% elif tab == "waiting" %}
+            <div class="alert alert--warning">
+              Quyết định được mở khi chủ nhà gửi giải trình hoặc khi hết hạn phản hồi ({{ active.hanGiaiTrinh }}).
+            </div>
+            <div class="flex gap-12" style="justify-content:flex-end;">
+              <button type="button" class="btn btn--primary" disabled>Xác nhận</button>
+            </div>
+          {% else %}
+            <div class="card card--soft">
+              <div class="fw-700 text-sm mb-8">Kết quả xử lý: <span class="badge badge--teal">{{ active.quyetDinh }}</span></div>
+              <div class="summary-row">
+                <span class="text-muted">Số tiền hoàn khách</span>
+                <span class="fw-700">{{ active.soTienHoanKhach|vnd }}</span>
+              </div>
+              <div class="summary-row">
+                <span class="text-muted">Số tiền chuyển chủ nhà</span>
+                <span class="fw-700">{{ active.soTienChuyenChuNha|vnd }}</span>
+              </div>
+              <div class="summary-row">
+                <span class="text-muted">Lý do</span>
+                <span>{{ active.lyDoQuyetDinh }}</span>
+              </div>
+              <div class="summary-row" style="padding-bottom:0;">
+                <span class="text-muted">Biên bản hoàn tiền</span>
+                <span class="fw-600 text-primary">{{ active.soBienBan }} · lập {{ active.ngayXuLy }} bởi Quản trị viên</span>
+              </div>
+            </div>
+          {% endif %}
+        </div>
+      {% endif %}
+    </div>
+  {% else %}
+    <div class="card card--soft" style="text-align:center; padding:44px;">
+      <p class="text-muted">Không có đơn tranh chấp nào trong mục này.</p>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  function selectDecision(opt, maxVal) {
+    document.querySelectorAll("#decisionChips .chip").forEach((c) => {
+      const r = c.querySelector("input");
+      c.classList.toggle("active", r.checked);
+    });
+    const input = document.getElementById("refundInput");
+    if (!input) return;
+    if (opt === "Hoàn toàn bộ") input.value = maxVal;
+    else if (opt === "Không hoàn") input.value = 0;
+    else input.value = Math.round(maxVal / 2);
+  }
+</script>
+{% endblock %}

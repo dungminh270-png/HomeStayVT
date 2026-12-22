@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="container">
+  <div class="mb-16 text-sm text-muted">
+    <a href="/homestays/{{ listing.maPhong }}" class="text-primary">← Quay lại {{ listing.tenHomestay }}</a>
+  </div>
+
+  <h1 class="page-title mb-24">Xác nhận đặt phòng</h1>
+
+  <form method="post" action="/book/{{ listing.maPhong }}" class="detail-layout">
+    <input type="hidden" name="checkin" value="{{ checkin }}">
+    <input type="hidden" name="checkout" value="{{ checkout }}">
+    <input type="hidden" name="guests" value="{{ guests }}">
+
+    <!-- Left: Guest Info & Payment Method -->
+    <div>
+      <div class="card mb-24">
+        <h2 class="section-title">1. Thông tin chuyến đi</h2>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Ngày nhận phòng</label>
+            <input type="text" class="form-control" value="{{ checkin }}" readonly>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Ngày trả phòng</label>
+            <input type="text" class="form-control" value="{{ checkout }}" readonly>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Giờ nhận phòng dự kiến</label>
+            <select name="gio_nhan_phong" class="form-control">
+              <option value="14:00">14:00 (Tiêu chuẩn)</option>
+              <option value="15:00">15:00</option>
+              <option value="16:00">16:00</option>
+              <option value="18:00">18:00 (Nhận phòng muộn)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Số lượng khách</label>
+            <input type="text" class="form-control" value="{{ guests }} khách" readonly>
+          </div>
+        </div>
+        <div class="form-group" style="margin-bottom:0;">
+          <label class="form-label">Yêu cầu đặc biệt cho chủ nhà</label>
+          <textarea name="yeu_cau" class="form-control" placeholder="Ví dụ: cần thêm khăn tắm, đi cùng trẻ nhỏ..."></textarea>
+        </div>
+      </div>
+
+      <div class="card mb-24">
+        <h2 class="section-title">2. Phương thức thanh toán</h2>
+
+        <div style="display:flex; flex-direction:column; gap:10px;">
+          {% for pm in ["Chuyển khoản ngân hàng", "Ví điện tử MoMo", "Thẻ tín dụng / ghi nợ"] %}
+            <label class="card card--soft flex-center gap-12" style="padding:14px; cursor:pointer;">
+              <input type="radio" name="phuong_thuc" value="{{ pm }}" {{ 'checked' if loop.first else '' }}>
+              <span class="fw-600">{{ pm }}</span>
+            </label>
+          {% endfor %}
+        </div>
+      </div>
+
+      <p class="text-xs text-muted">
+        Tiền phòng được Vũng Tàu Homestay tạm giữ đến khi bạn nhận phòng, chưa chuyển cho chủ nhà.
+      </p>
+    </div>
+
+    <!-- Right: Price Summary -->
+    <div class="sticky-box">
+      <div class="card">
+        <div class="flex gap-12 mb-16">
+          <div class="img-placeholder" style="width:92px; height:72px; flex-shrink:0;">Ảnh</div>
+          <div>
+            <div class="fw-700">{{ listing.tenHomestay }}</div>
+            <div class="text-xs text-muted">{{ listing.diaChi }}</div>
+            <div class="text-xs text-primary fw-600 mt-8">★ {{ "%.1f"|format(listing.diemDanhGiaTB) }} · Chủ nhà {{ listing.tenChuNha }}</div>
+          </div>
+        </div>
+
+        <hr style="border:none; border-top:1px solid var(--border); margin:14px 0;">
+
+        <div class="summary-row">
+          <span>{{ listing.giaPhongDem|vnd }} × {{ nights }} đêm</span>
+          <span>{{ total|vnd }}</span>
+        </div>
+        <div class="summary-row">
+          <span class="text-muted">Phí dịch vụ khách thuê</span>
+          <span class="text-primary fw-600">Miễn phí</span>
+        </div>
+        <div class="summary-row summary-row--total">
+          <span>Tổng thanh toán</span>
+          <span>{{ total|vnd }}</span>
+        </div>
+
+        <button type="submit" class="btn btn--primary btn--block btn--lg mt-16">
+          Thanh toán {{ total|vnd }}
+        </button>
+      </div>
+    </div>
+  </form>
+</div>
+{% endblock %}

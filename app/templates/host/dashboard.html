@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="container">
+  <div class="page-header">
+    <div>
+      <h1 class="page-title">Xin chào, Lan Anh</h1>
+      <p class="page-subtitle">Chọn một chức năng để bắt đầu quản lý homestay của bạn.</p>
+    </div>
+    <div class="flex gap-12">
+      <a href="/host/calendar" class="btn btn--outline">Lịch phòng</a>
+      <a href="/host/listings" class="btn btn--primary">+ Thêm bài đăng</a>
+    </div>
+  </div>
+
+  <div class="kpi-grid">
+    <div class="kpi-card">
+      <div class="kpi-card__label">Bài đăng đang hiển thị</div>
+      <div class="kpi-card__value">{{ kpi.listings }}</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-card__label">Yêu cầu chờ duyệt</div>
+      <div class="kpi-card__value kpi-card__value--primary">{{ kpi.pending }}</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-card__label">Khiếu nại cần giải trình</div>
+      <div class="kpi-card__value">{{ kpi.disputes }}</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-card__label">Doanh thu tháng 12</div>
+      <div class="kpi-card__value kpi-card__value--primary">{{ kpi.revenue|vnd }}</div>
+    </div>
+  </div>
+
+  <div class="form-row">
+    <!-- Pending Booking Requests -->
+    <div class="card">
+      <div class="flex-between mb-16">
+        <h2 class="section-title" style="margin:0;">Yêu cầu đặt phòng chờ duyệt</h2>
+        <a href="/host/bookings" class="text-sm text-primary fw-600">Xem tất cả →</a>
+      </div>
+      {% if pending_bookings %}
+        <div style="display:flex; flex-direction:column; gap:12px;">
+          {% for b in pending_bookings %}
+            <div class="card card--soft flex-between" style="padding:14px;">
+              <div>
+                <div class="fw-700">{{ b.maDatPhong }} · {{ b.tenHomestay }}</div>
+                <div class="text-xs text-muted">{{ b.tenKhachThue }} · {{ b.ngayNhanPhong }} → {{ b.ngayTraPhong }}</div>
+                <div class="text-xs text-primary fw-600 mt-8">Thực nhận: {{ b.soTienThucNhan|vnd }}</div>
+              </div>
+              <a href="/host/bookings?tab=pending&selected={{ b.maDatPhong }}" class="btn btn--primary btn--sm">Xử lý</a>
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p class="text-sm text-muted">Không có yêu cầu nào đang chờ duyệt.</p>
+      {% endif %}
+    </div>
+
+    <!-- Active Disputes -->
+    <div class="card">
+      <div class="flex-between mb-16">
+        <h2 class="section-title" style="margin:0;">Khiếu nại cần chú ý</h2>
+        <a href="/host/disputes" class="text-sm text-primary fw-600">Xem tất cả →</a>
+      </div>
+      {% if my_disputes %}
+        <div style="display:flex; flex-direction:column; gap:12px;">
+          {% for d in my_disputes %}
+            <div class="card card--soft flex-between" style="padding:14px;">
+              <div>
+                <div class="fw-700">{{ d.maKhieuNai }} · {{ d.tenHomestay }}</div>
+                <div class="text-xs text-muted">{{ d.loaiKhieuNai }} · Phiếu {{ d.maDatPhong }}</div>
+                <span class="badge badge--amber mt-8">{{ d.trangThaiXuLy }}</span>
+              </div>
+              <a href="/host/disputes?selected={{ d.maKhieuNai }}" class="btn btn--outline btn--sm">Giải trình</a>
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p class="text-sm text-muted">Không có khiếu nại nào đang mở.</p>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

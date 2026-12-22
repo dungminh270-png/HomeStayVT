@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="container">
+  <div class="page-header">
+    <h1 class="page-title">Quản lý tài khoản</h1>
+    <form method="get" action="/admin/accounts" class="flex gap-8">
+      <input type="hidden" name="filter" value="{{ current_filter }}">
+      <input type="text" name="q" class="form-control" style="width:280px;" placeholder="Tìm theo tên hoặc email..." value="{{ q }}">
+      <button type="submit" class="btn btn--outline">Tìm</button>
+    </form>
+  </div>
+
+  <div class="chips mb-24">
+    <a href="/admin/accounts?filter=all" class="chip {{ 'active' if current_filter == 'all' else '' }}">Tất cả ({{ counts.all }})</a>
+    <a href="/admin/accounts?filter=guest" class="chip {{ 'active' if current_filter == 'guest' else '' }}">Khách thuê</a>
+    <a href="/admin/accounts?filter=host" class="chip {{ 'active' if current_filter == 'host' else '' }}">Chủ nhà</a>
+    <a href="/admin/accounts?filter=pending" class="chip {{ 'active' if current_filter == 'pending' else '' }}">Chờ xác minh ({{ counts.pending }})</a>
+    <a href="/admin/accounts?filter=locked" class="chip {{ 'active' if current_filter == 'locked' else '' }}">Đã khóa ({{ counts.locked }})</a>
+  </div>
+
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Người dùng</th>
+          <th>Vai trò</th>
+          <th>Trạng thái</th>
+          <th>Ngày tham gia</th>
+          <th>Thao tác</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for u in users %}
+          <tr>
+            <td>
+              <div class="fw-700">{{ u.hoTen }}</div>
+              <div class="text-xs text-muted">{{ u.email }}</div>
+            </td>
+            <td>{{ u.vaiTro }}</td>
+            <td>
+              {% if u.trangThaiTK == "Hoạt động" %}
+                <span class="badge badge--green">{{ u.trangThaiTK }}</span>
+              {% elif u.trangThaiTK == "Chờ xác minh" %}
+                <span class="badge badge--amber">{{ u.trangThaiTK }}</span>
+              {% else %}
+                <span class="badge badge--gray">{{ u.trangThaiTK }}</span>
+              {% endif %}
+            </td>
+            <td class="text-muted">{{ u.ngayTao }}</td>
+            <td>
+              {% if u.vaiTro == "Quản trị viên" %}
+                <span class="text-xs text-muted">—</span>
+              {% elif u.trangThaiTK == "Chờ xác minh" %}
+                <form method="post" action="/admin/accounts/{{ u.maNguoiDung }}/action" style="display:inline;">
+                  <input type="hidden" name="action" value="verify">
+                  <button type="submit" class="btn btn--ghost btn--sm">Xác minh</button>
+                </form>
+              {% elif u.trangThaiTK == "Đã khóa" %}
+                <form method="post" action="/admin/accounts/{{ u.maNguoiDung }}/action" style="display:inline;">
+                  <input type="hidden" name="action" value="unlock">
+                  <button type="submit" class="btn btn--ghost btn--sm">Mở khóa</button>
+                </form>
+              {% else %}
+                <form method="post" action="/admin/accounts/{{ u.maNguoiDung }}/action" style="display:inline;">
+                  <input type="hidden" name="action" value="lock">
+                  <button type="submit" class="btn btn--ghost btn--sm">Khóa</button>
+                </form>
+              {% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
