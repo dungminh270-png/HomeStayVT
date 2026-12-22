@@ -27,6 +27,8 @@ def get_approved(khu_vuc="", khach=0, loai_phong="") -> list[dict]:
     for lst in listings:
         lst["tienIch"] = _get_tien_ich(lst["maPhong"])
         lst["hinhAnh"] = _get_hinh_anh(lst["maPhong"])
+        full_imgs = _get_hinh_anh_full(lst["maPhong"])
+        lst["hinhAnhIds"] = [img["maHinhAnh"] for img in full_imgs]
     return listings
 
 
@@ -43,6 +45,8 @@ def get_by_id(ma_phong) -> dict | None:
     if row:
         row["tienIch"] = _get_tien_ich(ma_phong)
         row["hinhAnh"] = _get_hinh_anh(ma_phong)
+        full_imgs = _get_hinh_anh_full(ma_phong)
+        row["hinhAnhIds"] = [img["maHinhAnh"] for img in full_imgs]
     return row
 
 
@@ -57,8 +61,9 @@ def get_by_owner(ma_chu_nha, trang_thai="") -> list[dict]:
     for lst in listings:
         lst["tienIch"] = _get_tien_ich(lst["maPhong"])
         lst["hinhAnh"] = _get_hinh_anh(lst["maPhong"])
+        full_imgs = _get_hinh_anh_full(lst["maPhong"])
+        lst["hinhAnhIds"] = [img["maHinhAnh"] for img in full_imgs]
     return listings
-
 
 def get_by_status(trang_thai) -> list[dict]:
     sql = """
@@ -155,5 +160,47 @@ def _get_hinh_anh(ma_phong) -> list[str]:
     return [r["duongDan"] for r in rows]
 
 
+def _get_hinh_anh_full(ma_phong) -> list[dict]:
+    return fetch_all(
+        "SELECT maHinhAnh, duongDan FROM HINHANH WHERE maPhong = ? ORDER BY thuTu",
+        (ma_phong,),
+    )
+
+
 def get_all_tien_ich() -> list[dict]:
     return fetch_all("SELECT * FROM TIENICH ORDER BY maTienIch")
+
+def add_image(ma_hinh_anh: str, ma_phong: str, duong_dan: str, thu_tu: int) -> None:
+    execute(
+        "INSERT INTO HINHANH (maHinhAnh, maPhong, duongDan, thuTu) VALUES (?, ?, ?, ?)",
+        (ma_hinh_anh, ma_phong, duong_dan, thu_tu),
+    )
+
+
+def delete_image(ma_hinh_anh: str) -> dict | None:
+    """Delete image record, return the record before deletion."""
+    row = fetch_one("SELECT * FROM HINHANH WHERE maHinhAnh = ?", (ma_hinh_anh,))
+    if row:
+        execute("DELETE FROM HINHANH WHERE maHinhAnh = ?", (ma_hinh_anh,))
+    return row
+
+
+def get_image(ma_hinh_anh: str) -> dict | None:
+    return fetch_one("SELECT * FROM HINHANH WHERE maHinhAnh = ?", (ma_hinh_anh,))
+
+
+def get_max_image_order(ma_phong: str) -> int:
+    row = fetch_one(
+        "SELECT COALESCE(MAX(thuTu), 0) as max_order FROM HINHANH WHERE maPhong = ?",
+        (ma_phong,),
+    )
+    return row["max_order"] if row else 0
+
+
+def next_image_id() -> str:
+    row = fetch_one("SELECT TOP 1 maHinhAnh FROM HINHANH ORDER BY maHinhAnh DESC")
+    if row:
+        num = int(row["maHinhAnh"].replace("HA", "")) + 1
+    else:
+        num = 1
+    return f"HA{num:03d}"

@@ -47,23 +47,25 @@
             </div>
           </div>
 
-          {% if active.trangThaiXuLy != "Đã xử lý" %}
-            <form method="post" action="/host/disputes/{{ active.maKhieuNai }}/explain">
-              <div class="form-group">
-                <label class="form-label">Nội dung giải trình của Chủ nhà *</label>
-                <textarea name="giai_trinh" class="form-control" placeholder="Trình bày sự việc từ phía chủ nhà, kèm ảnh kiểm phòng nếu có..." required>{{ active.giaiTrinhBenBiKhieuNai or "" }}</textarea>
-              </div>
-              <div class="form-group">
-                <label class="form-label">Đính kèm ảnh / video đối chứng</label>
-                <input type="file" class="form-control" multiple accept="image/*,video/*">
-              </div>
-              <button type="submit" class="btn btn--primary">Gửi giải trình cho Quản trị viên</button>
-            </form>
-          {% else %}
-            <div class="alert alert--success">
-              Đơn đã xử lý ({{ active.soBienBan }}): Hoàn khách {{ active.soTienHoanKhach|vnd }}, chuyển chủ nhà {{ active.soTienChuyenChuNha|vnd }}.
-            </div>
-          {% endif %}
+          {% if active.trangThaiXuLy != "Đã xử lý" and not active.giaiTrinhBenBiKhieuNai %}
+  <form method="post" action="/host/disputes/{{ active.maKhieuNai }}/explain">
+    <div class="form-group">
+      <label class="form-label">Nội dung giải trình của Chủ nhà *</label>
+      <textarea name="giai_trinh" class="form-control" placeholder="Trình bày sự việc từ phía chủ nhà..." required></textarea>
+    </div>
+    <button type="submit" class="btn btn--primary">Gửi giải trình cho Quản trị viên</button>
+  </form>
+{% elif active.giaiTrinhBenBiKhieuNai %}
+  <div class="alert alert--success">
+    <div class="fw-700 mb-8">Đã gửi giải trình</div>
+    <p class="text-sm">{{ active.giaiTrinhBenBiKhieuNai }}</p>
+    <p class="text-xs text-muted mt-8">Đang chờ Quản trị viên xem xét và ra quyết định.</p>
+  </div>
+{% elif active.trangThaiXuLy == "Đã xử lý" %}
+  <div class="alert alert--success">
+    Đơn đã xử lý: Hoàn khách {{ active.soTienHoanKhach|vnd }}, chuyển chủ nhà {{ active.soTienChuyenChuNha|vnd }}.
+  </div>
+{% endif %}
         </div>
       {% endif %}
     </div>

@@ -42,11 +42,17 @@
             {{ active.diaChi }} · {{ active.giaPhongDem|vnd }} / đêm · {{ active.sucChuaToiDa }} khách · {{ active.loaiPhong }}
           </p>
 
-          <div class="img-placeholder-grid">
-            {% for i in range(3) %}
-              <div class="img-placeholder">{{ active.hinhAnh[i] if active.hinhAnh|length > i else "Ảnh " ~ (i + 1) }}</div>
-            {% endfor %}
-          </div>
+          {% if active.hinhAnh and active.hinhAnh|length > 0 %}
+            <div style="display:flex; gap:8px; flex-wrap:wrap; margin:14px 0;">
+              {% for img_url in active.hinhAnh %}
+                <img src="{{ img_url }}" style="width:160px; height:110px; object-fit:cover; border-radius:var(--radius-sm);" alt="Ảnh {{ loop.index }}">
+              {% endfor %}
+            </div>
+          {% else %}
+            <div class="img-placeholder-grid">
+              <div class="img-placeholder">Chưa có ảnh</div>
+            </div>
+          {% endif %}
 
           <p class="text-sm mb-16">{{ active.moTa }}</p>
 

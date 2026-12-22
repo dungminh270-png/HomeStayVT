@@ -89,3 +89,18 @@ def render(request: Request, template_name: str, **kwargs):
         name=template_name,
         context=base_ctx(request, **kwargs),
     )
+
+def format_date_vn(value) -> str:
+    if value is None:
+        return ""
+    if isinstance(value, str):
+        try:
+            from datetime import datetime
+            value = datetime.strptime(value[:10], "%Y-%m-%d")
+        except ValueError:
+            return value
+    return value.strftime("%d/%m/%Y")
+
+
+templates.env.filters["vnd"] = format_vnd
+templates.env.filters["ngay"] = format_date_vn

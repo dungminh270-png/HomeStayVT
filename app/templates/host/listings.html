@@ -12,65 +12,88 @@
     {% endfor %}
   </div>
 
-  <div class="table-wrap">
-    <table class="data-table">
-      <thead>
-        <tr>
-          <th>Homestay</th>
-          <th>Khu vực / Loại</th>
-          <th>Giá / đêm</th>
-          <th>Sức chứa</th>
-          <th>Trạng thái</th>
-          <th>Thao tác</th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for p in listings %}
-          <tr>
-            <td>
-              <div class="fw-700">{{ p.tenHomestay }}</div>
-              <div class="text-xs text-muted">{{ p.diaChi }}</div>
-              {% if p.lyDoTuChoi %}
-                <div class="text-xs" style="color:var(--status-red-text); margin-top:4px;">Lý do từ chối: {{ p.lyDoTuChoi }}</div>
-              {% endif %}
-            </td>
-            <td>{{ p.khuVuc }} · {{ p.loaiPhong }}</td>
-            <td class="fw-600 text-primary">{{ p.giaPhongDem|vnd }}</td>
-            <td>{{ p.sucChuaToiDa }} khách ({{ p.soPhongNgu }} PN)</td>
-            <td>
-              {% if p.trangThaiBaiDang == "Đã duyệt" %}
-                <span class="badge badge--green">{{ p.trangThaiBaiDang }}</span>
-              {% elif p.trangThaiBaiDang == "Chờ duyệt" %}
-                <span class="badge badge--amber">{{ p.trangThaiBaiDang }}</span>
-              {% elif p.trangThaiBaiDang == "Bị từ chối" %}
-                <span class="badge badge--red">{{ p.trangThaiBaiDang }}</span>
-              {% else %}
-                <span class="badge badge--gray">{{ p.trangThaiBaiDang }}</span>
-              {% endif %}
-            </td>
-            <td>
-              <div class="flex gap-8">
-                {% if p.trangThaiBaiDang == "Đã duyệt" %}
-                  <a href="/host/calendar?ma_phong={{ p.maPhong }}" class="btn btn--outline btn--sm">Lịch</a>
-                  <form method="post" action="/host/listings/{{ p.maPhong }}/status">
-                    <input type="hidden" name="new_status" value="Đã ẩn">
-                    <button type="submit" class="btn btn--ghost btn--sm">Ẩn</button>
-                  </form>
-                {% elif p.trangThaiBaiDang in ("Nháp", "Bị từ chối", "Đã ẩn") %}
-                  <form method="post" action="/host/listings/{{ p.maPhong }}/status">
-                    <input type="hidden" name="new_status" value="Chờ duyệt">
-                    <button type="submit" class="btn btn--primary btn--sm">Gửi duyệt</button>
-                  </form>
-                {% else %}
-                  <span class="text-xs text-muted">Đang chờ Admin</span>
-                {% endif %}
-              </div>
-            </td>
-          </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  </div>
+  {% for p in listings %}
+    <div class="card mb-16">
+      <div class="flex-between" style="flex-wrap:wrap; gap:16px;">
+        <div class="flex gap-16" style="align-items:center;">
+          <div class="img-placeholder" style="width:100px; height:72px; flex-shrink:0; overflow:hidden; border-radius:var(--radius-sm);">
+            {% if p.hinhAnh and p.hinhAnh|length > 0 %}
+              <img src="{{ p.hinhAnh[0] }}" alt="{{ p.tenHomestay }}" style="width:100%; height:100%; object-fit:cover;">
+            {% else %}
+              <img src="/static/img/placeholder.svg" alt="placeholder" style="width:100%; height:100%; object-fit:cover;">
+            {% endif %}
+          </div>
+          <div>
+            <div class="fw-700">{{ p.tenHomestay }}</div>
+            <div class="text-xs text-muted">{{ p.diaChi }}</div>
+            <div class="text-xs text-primary fw-600 mt-8">{{ p.giaPhongDem|vnd }}/đêm · {{ p.sucChuaToiDa }} khách</div>
+            {% if p.lyDoTuChoi %}
+              <div class="text-xs mt-8" style="color:var(--status-red-text);">Lý do từ chối: {{ p.lyDoTuChoi }}</div>
+            {% endif %}
+          </div>
+        </div>
+        <div class="flex gap-8" style="align-items:center;">
+          {% if p.trangThaiBaiDang == "Đã duyệt" %}
+            <span class="badge badge--green">{{ p.trangThaiBaiDang }}</span>
+          {% elif p.trangThaiBaiDang == "Chờ duyệt" %}
+            <span class="badge badge--amber">{{ p.trangThaiBaiDang }}</span>
+          {% elif p.trangThaiBaiDang == "Bị từ chối" %}
+            <span class="badge badge--red">{{ p.trangThaiBaiDang }}</span>
+          {% else %}
+            <span class="badge badge--gray">{{ p.trangThaiBaiDang }}</span>
+          {% endif %}
+        </div>
+      </div>
+
+      <!-- Image gallery for this listing -->
+      <div class="mt-16">
+        <div class="fw-600 text-sm mb-8">Ảnh ({{ p.hinhAnh|length }}/10)</div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          {% for img_url in p.hinhAnh %}
+            <div style="position:relative; width:100px; height:72px;">
+              <img src="{{ img_url }}" style="width:100%; height:100%; object-fit:cover; border-radius:var(--radius-sm);">
+              <form method="post" action="/host/listings/{{ p.maPhong }}/delete-image/{{ p.hinhAnhIds[loop.index0] if p.hinhAnhIds is defined else '' }}"
+                    style="position:absolute; top:2px; right:2px;">
+                <button type="submit" class="btn btn--danger" style="padding:1px 5px; font-size:11px; min-width:auto;" title="Xóa ảnh">×</button>
+              </form>
+            </div>
+          {% endfor %}
+        </div>
+
+        <!-- Upload more images -->
+        {% if p.hinhAnh|length < 10 %}
+          <form method="post" action="/host/listings/{{ p.maPhong }}/upload-images" enctype="multipart/form-data" class="mt-8 flex gap-8">
+            <input type="file" name="images" multiple accept=".jpg,.jpeg,.png,.webp" class="form-control" style="max-width:300px;">
+            <button type="submit" class="btn btn--outline btn--sm">Thêm ảnh</button>
+          </form>
+        {% endif %}
+      </div>
+
+      <!-- Actions -->
+      <div class="flex gap-8 mt-16">
+        {% if p.trangThaiBaiDang == "Đã duyệt" %}
+          <a href="/host/calendar?ma_phong={{ p.maPhong }}" class="btn btn--outline btn--sm">Lịch</a>
+          <form method="post" action="/host/listings/{{ p.maPhong }}/status">
+            <input type="hidden" name="new_status" value="Đã ẩn">
+            <button type="submit" class="btn btn--ghost btn--sm">Ẩn</button>
+          </form>
+        {% elif p.trangThaiBaiDang in ("Nháp", "Bị từ chối", "Đã ẩn") %}
+          <form method="post" action="/host/listings/{{ p.maPhong }}/status">
+            <input type="hidden" name="new_status" value="Chờ duyệt">
+            <button type="submit" class="btn btn--primary btn--sm">Gửi duyệt</button>
+          </form>
+        {% else %}
+          <span class="text-xs text-muted">Đang chờ Admin</span>
+        {% endif %}
+      </div>
+    </div>
+  {% endfor %}
+
+  {% if not listings %}
+    <div class="card card--soft" style="text-align:center; padding:44px;">
+      <p class="text-muted">Chưa có bài đăng nào.</p>
+    </div>
+  {% endif %}
 </div>
 
 <!-- Modal: Thêm bài đăng mới -->
@@ -80,7 +103,7 @@
       <h3 class="modal-title">Thêm bài đăng homestay mới</h3>
       <button type="button" class="modal-close" data-modal-close>×</button>
     </div>
-    <form method="post" action="/host/listings/create">
+    <form method="post" action="/host/listings/create" enctype="multipart/form-data">
       <div class="modal-body">
         <div class="form-group">
           <label class="form-label">Tên homestay *</label>
@@ -107,7 +130,7 @@
         </div>
         <div class="form-group">
           <label class="form-label">Địa chỉ chi tiết *</label>
-          <input type="text" name="dia_chi" class="form-control" placeholder="Số nhà, đường, phường/xã, thành phố" required>
+          <input type="text" name="dia_chi" class="form-control" placeholder="Số nhà, đường, phường/xã, TP. Vũng Tàu" required>
         </div>
         <div class="form-row-3">
           <div class="form-group">
@@ -127,9 +150,13 @@
           <label class="form-label">Mô tả chi tiết</label>
           <textarea name="mo_ta" class="form-control" placeholder="Mô tả không gian, vị trí, điểm nổi bật..."></textarea>
         </div>
-        <div class="form-group" style="margin-bottom:0;">
+        <div class="form-group">
           <label class="form-label">Chính sách hủy phòng</label>
           <input type="text" name="chinh_sach_huy" class="form-control" value="Hoàn 100% trước 3 ngày; hoàn 50% trước 24 giờ.">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Ảnh homestay (JPG, PNG, WEBP — tối đa 10 ảnh, mỗi ảnh ≤ 5MB)</label>
+          <input type="file" name="images" multiple accept=".jpg,.jpeg,.png,.webp" class="form-control">
         </div>
       </div>
       <div class="modal-footer">

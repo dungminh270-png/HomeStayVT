@@ -8,7 +8,7 @@ GO
 -- ============================================================
 -- NGUOIDUNG + vai trò con
 -- ============================================================
-DECLARE @hash VARCHAR(255) = '$2b$12$LmDgdvBefhCAaOZJcQK9Put5IsOJojtEYs/Am8jo7IwGGQmA6uIiO';
+DECLARE @hash VARCHAR(255) = '$2b$12$heHD3YHNbuBHCO9WFJvcxOVD8LJ6JklrL.B.4tDVP4CpmxsCMEyD.';
 
 INSERT INTO NGUOIDUNG (maNguoiDung, hoTen, email, soDienThoai, matKhau, vaiTro, trangThaiTK, ngayTao) VALUES
 ('ND001', N'Mỹ Thuận',    'thuannguyen@email.com',   '0901234567', @hash, N'Khách thuê',      N'Hoạt động',     '2026-08-12'),

@@ -40,7 +40,7 @@
         <div class="cal-cell cal-cell--{{ cls }}"
              onclick="openCalModal('{{ d.ngay }}', '{{ d.trangThaiLich }}', {{ d.giaTheoNgay or selected_listing.giaPhongDem }})">
           <div class="cal-cell__day">
-            <span>{{ d.ngay.split('-')[2] }}</span>
+            <span>{{ d.ngay.day }}</span>
             <span class="cal-cell__status">{{ d.trangThaiLich }}</span>
           </div>
           <div class="cal-cell__price">{{ ((d.giaTheoNgay or selected_listing.giaPhongDem) // 1000) }}k</div>

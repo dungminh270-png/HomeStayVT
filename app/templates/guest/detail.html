@@ -12,21 +12,42 @@
         <span class="badge badge--green">Chủ nhà đã xác minh CCCD</span>
       </div>
       <h1 class="page-title">{{ listing.tenHomestay }}</h1>
-      <p class="page-subtitle">★ {{ "%.1f"|format(listing.diemDanhGiaTB) }} ({{ reviews|length }} đánh giá) · {{ listing.diaChi }}</p>
+      <p class="page-subtitle">★ {{ "%.1f"|format(listing.diemDanhGiaTB|float) }} ({{ reviews|length }} đánh giá) · {{ listing.diaChi }}</p>
     </div>
   </div>
 
   <!-- Gallery (M03) -->
   <div class="gallery-grid">
-    <div class="gallery-main">{{ listing.hinhAnh[0] if listing.hinhAnh|length > 0 else "Ảnh chính" }}</div>
+    <div class="gallery-main">
+      {% if listing.hinhAnh and listing.hinhAnh|length > 0 %}
+        <img src="{{ listing.hinhAnh[0] }}" alt="{{ listing.tenHomestay }}">
+      {% else %}
+        <img src="/static/img/placeholder.svg" alt="placeholder">
+      {% endif %}
+    </div>
     <div class="gallery-side">
       {% for i in range(1, 5) %}
         <div class="gallery-thumb">
-          {{ listing.hinhAnh[i] if listing.hinhAnh|length > i else "Ảnh " ~ (i + 1) }}
+          {% if listing.hinhAnh|length > i %}
+            <img src="{{ listing.hinhAnh[i] }}" alt="Ảnh {{ i + 1 }}">
+          {% else %}
+            <img src="/static/img/placeholder.svg" alt="placeholder">
+          {% endif %}
         </div>
       {% endfor %}
     </div>
   </div>
+
+  {% if listing.hinhAnh|length > 5 %}
+  <div class="mt-16 mb-24">
+    <div class="fw-600 text-sm mb-8">Tất cả ảnh ({{ listing.hinhAnh|length }})</div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+      {% for img_url in listing.hinhAnh %}
+        <img src="{{ img_url }}" style="width:140px; height:100px; object-fit:cover; border-radius:var(--radius-sm);" alt="Ảnh {{ loop.index }}">
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
 
   <div class="detail-layout">
     <!-- Left Column -->
@@ -36,7 +57,7 @@
           <div>
             <h2 class="section-title" style="margin-bottom:4px;">{{ listing.loaiPhong }} · Chủ nhà {{ listing.tenChuNha }}</h2>
             <p class="text-sm text-muted">
-              Tối đa {{ listing.sucChuaToiDa }} khách · {{ listing.soPhongNgu }} phòng ngủ · {{ listing.soGiuong }} giường
+              Tối đa {{ listing.sucChuaToiDa }} khách · {{ listing.soPhongNgu or 0 }} phòng ngủ · {{ listing.soGiuong or 0 }} giường
             </p>
           </div>
           <span class="badge badge--teal">{{ listing.khuVuc }}</span>
@@ -93,7 +114,7 @@
             <span style="font-size:22px; font-weight:800; color:var(--primary);">{{ listing.giaPhongDem|vnd }}</span>
             <span class="text-sm text-muted"> / đêm</span>
           </div>
-          <span class="text-sm fw-700 text-primary">★ {{ "%.1f"|format(listing.diemDanhGiaTB) }}</span>
+          <span class="text-sm fw-700 text-primary">★ {{ "%.1f"|format(listing.diemDanhGiaTB|float) }}</span>
         </div>
 
         <form method="get" action="/book/{{ listing.maPhong }}" id="bookingCalcForm">
@@ -120,11 +141,11 @@
           <div class="card card--soft mb-16" style="padding:14px;">
             <div class="summary-row">
               <span id="calcLabel">{{ listing.giaPhongDem|vnd }} × 2 đêm</span>
-              <span id="calcSubtotal">{{ (listing.giaPhongDem * 2)|vnd }}</span>
+              <span id="calcSubtotal">{{ (listing.giaPhongDem|float * 2)|vnd }}</span>
             </div>
             <div class="summary-row summary-row--total">
               <span>Tổng thanh toán</span>
-              <span id="calcTotal">{{ (listing.giaPhongDem * 2)|vnd }}</span>
+              <span id="calcTotal">{{ (listing.giaPhongDem|float * 2)|vnd }}</span>
             </div>
           </div>
 
@@ -138,7 +159,7 @@
 
 {% block scripts %}
 <script>
-  const unitPrice = {{ listing.giaPhongDem }};
+  const unitPrice = {{ listing.giaPhongDem|float }};
   const ci = document.getElementById("calcCheckin");
   const co = document.getElementById("calcCheckout");
   const fmt = (n) => n.toLocaleString("vi-VN") + "đ";

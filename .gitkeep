@@ -1,0 +1,3 @@
+mkdir app\static\uploads
+echo. > app\static\uploads\.gitkeep
+mkdir app\static\img\seed

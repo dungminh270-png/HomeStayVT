@@ -72,7 +72,9 @@ def update_status(ma_kn, trang_thai, nguoi_xu_ly=None, han_giai_trinh=None):
 
 def update_explanation(ma_kn, giai_trinh):
     execute(
-        "UPDATE DONKHIEUNAI SET giaiTrinhBenBiKhieuNai = ?, trangThaiXuLy = N'Chờ xử lý' WHERE maKhieuNai = ?",
+        """UPDATE DONKHIEUNAI
+           SET giaiTrinhBenBiKhieuNai = ?, trangThaiXuLy = N'Chờ xử lý'
+           WHERE maKhieuNai = ? AND giaiTrinhBenBiKhieuNai IS NULL""",
         (giai_trinh, ma_kn),
     )
 

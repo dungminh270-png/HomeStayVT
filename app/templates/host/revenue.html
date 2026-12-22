@@ -3,10 +3,11 @@
 <div class="container">
   <div class="page-header">
     <h1 class="page-title">Báo cáo doanh thu</h1>
-    <div class="flex gap-8">
-      <input type="date" class="form-control" value="2026-07-01" style="width:auto;">
-      <input type="date" class="form-control" value="2026-12-31" style="width:auto;">
-    </div>
+    <form method="get" action="/host/revenue" class="flex gap-8">
+      <input type="date" name="tu_ngay" class="form-control" value="{{ tu_ngay }}" style="width:auto;">
+      <input type="date" name="den_ngay" class="form-control" value="{{ den_ngay }}" style="width:auto;">
+      <button type="submit" class="btn btn--primary btn--sm">Xem</button>
+    </form>
   </div>
 
   <div class="kpi-grid">
@@ -29,7 +30,7 @@
   </div>
 
   <div class="card mb-24">
-    <h2 class="section-title">Doanh thu thực nhận theo tháng (6 tháng gần nhất)</h2>
+    <h2 class="section-title">Doanh thu thực nhận ({{ tu_ngay|ngay }} — {{ den_ngay|ngay }})</h2>
     <div class="bar-chart">
       {% for m in monthly %}
         <div class="bar-col">
