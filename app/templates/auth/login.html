@@ -6,24 +6,19 @@
       <h1 class="page-title" style="font-size:24px; text-align:center;">Chào mừng trở lại</h1>
       <p class="page-subtitle mb-24" style="text-align:center;">Đăng nhập để đặt phòng và quản lý chuyến đi</p>
 
+      {% if error %}
+        <div class="alert alert--danger">{{ error }}</div>
+      {% endif %}
+
       <form method="post" action="/login">
         <div class="form-group">
-          <label class="form-label">Email hoặc số điện thoại</label>
-          <input type="text" name="email" class="form-control" placeholder="vd: an.nguyen@email.com" value="an.nguyen@email.com" required>
+          <label class="form-label">Email</label>
+          <input type="text" name="email" class="form-control" placeholder="vd: an.nguyen@email.com" required>
         </div>
 
         <div class="form-group">
           <label class="form-label">Mật khẩu</label>
-          <input type="password" name="password" class="form-control" placeholder="Nhập mật khẩu" value="12345678" required>
-        </div>
-
-        <div class="form-group">
-          <label class="form-label">Vai trò</label>
-          <select name="demo_role" class="form-control">
-            <option value="guest">Khách thuê</option>
-            <option value="host">Chủ nhà</option>
-            <option value="admin">Quản trị viên</option>
-          </select>
+          <input type="password" name="password" class="form-control" placeholder="Nhập mật khẩu" required>
         </div>
 
         <button type="submit" class="btn btn--primary btn--block btn--lg mt-8">Đăng nhập</button>

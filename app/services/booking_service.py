@@ -1,0 +1,385 @@
+"""Business logic — booking, payment, approval, cancellation, review, dispute.
+
+Thanh toán 100% tiền phòng. Không có khái niệm đặt cọc.
+Mọi địa danh chỉ thuộc Vũng Tàu.
+Tiền dùng Decimal.
+"""
+
+import re
+from datetime import datetime, timedelta
+from decimal import Decimal
+
+from app.repositories import (
+    booking_repo,
+    calendar_repo,
+    invoice_repo,
+    listing_repo,
+    refund_repo,
+    review_repo,
+    dispute_repo,
+)
+
+
+class BookingError(Exception):
+    pass
+
+
+def _to_decimal(val) -> Decimal:
+    if val is None:
+        return Decimal("0")
+    return Decimal(str(val))
+
+
+# ---------- 1. Lập phiếu ----------
+
+def create_booking(ma_khach, ma_phong, ngay_nhan, ngay_tra, so_khach,
+                   gio_nhan="14:00", yeu_cau=None) -> dict:
+    listing = listing_repo.get_by_id(ma_phong)
+    if not listing:
+        raise BookingError("Phòng không tồn tại.")
+    if listing["trangThaiBaiDang"] != "Đã duyệt":
+        raise BookingError("Bài đăng chưa được duyệt.")
+    if listing["maChuNha"] == ma_khach:
+        raise BookingError("Chủ nhà không thể đặt phòng của chính mình.")
+
+    d1 = datetime.strptime(str(ngay_nhan)[:10], "%Y-%m-%d").date()
+    d2 = datetime.strptime(str(ngay_tra)[:10], "%Y-%m-%d").date()
+    if d2 <= d1:
+        raise BookingError("Ngày trả phòng phải sau ngày nhận phòng.")
+    nights = (d2 - d1).days
+
+    if so_khach < 1:
+        raise BookingError("Số khách tối thiểu là 1.")
+    if so_khach > listing["sucChuaToiDa"]:
+        raise BookingError(f"Số khách vượt quá sức chứa tối đa ({listing['sucChuaToiDa']}).")
+
+    calendar_repo.ensure_days_exist(ma_phong, str(ngay_nhan), str(ngay_tra), _to_decimal(listing["giaPhongDem"]))
+
+    if not calendar_repo.check_all_available(ma_phong, str(ngay_nhan), str(ngay_tra)):
+        raise BookingError("Phòng đã kín lịch trong khoảng ngày yêu cầu.")
+
+    tong_tien = _to_decimal(listing["giaPhongDem"]) * nights
+    hoa_hong = (tong_tien * Decimal("0.10")).quantize(Decimal("1"))
+    thuc_nhan = tong_tien - hoa_hong
+    han_tt = (datetime.now() + timedelta(minutes=20)).strftime("%Y-%m-%d %H:%M:%S")
+    ma_dp = booking_repo.next_id()
+
+    booking_repo.create({
+        "maDatPhong": ma_dp,
+        "maKhachThue": ma_khach,
+        "maPhong": ma_phong,
+        "ngayNhanPhong": str(ngay_nhan),
+        "gioNhanPhong": gio_nhan,
+        "ngayTraPhong": str(ngay_tra),
+        "soDemLuuTru": nights,
+        "soLuongKhach": so_khach,
+        "yeuCauDacBiet": yeu_cau,
+        "tongTien": tong_tien,
+        "hanThanhToan": han_tt,
+        "hoaHongNenTang": hoa_hong,
+        "soTienThucNhan": thuc_nhan,
+        "trangThaiPhieu": "Chờ thanh toán",
+    })
+
+    calendar_repo.update_range_status(ma_phong, str(ngay_nhan), str(ngay_tra), "Chờ")
+    return booking_repo.get_by_id(ma_dp)
+
+
+# ---------- 2. Thanh toán 100% ----------
+
+def pay_booking(ma_dat_phong, phuong_thuc) -> dict:
+    booking = booking_repo.get_by_id(ma_dat_phong)
+    if not booking:
+        raise BookingError("Phiếu đặt phòng không tồn tại.")
+    if booking["trangThaiPhieu"] != "Chờ thanh toán":
+        raise BookingError(f"Phiếu không ở trạng thái Chờ thanh toán (hiện: {booking['trangThaiPhieu']}).")
+
+    if booking["hanThanhToan"] and datetime.now() > datetime.strptime(
+        str(booking["hanThanhToan"])[:19], "%Y-%m-%d %H:%M:%S"
+    ):
+        _expire_payment(booking)
+        raise BookingError("Phiếu đã quá hạn thanh toán và bị hủy tự động.")
+
+    valid = ["Chuyển khoản ngân hàng", "Ví điện tử MoMo", "Thẻ tín dụng / ghi nợ"]
+    if phuong_thuc not in valid:
+        raise BookingError(f"Phương thức thanh toán không hợp lệ. Chọn: {', '.join(valid)}")
+
+    so_hd = invoice_repo.next_id()
+    ma_gd = f"GD{datetime.now().strftime('%Y%m%d%H%M%S')}"
+    invoice_repo.create(so_hd, ma_dat_phong, ma_gd, phuong_thuc, _to_decimal(booking["tongTien"]))
+
+    han_duyet = (datetime.now() + timedelta(hours=24)).strftime("%Y-%m-%d %H:%M:%S")
+    booking_repo.update_status(ma_dat_phong, "Chờ chủ nhà duyệt", han_duyet=han_duyet)
+    return booking_repo.get_by_id(ma_dat_phong)
+
+
+# ---------- 3. Chủ nhà duyệt ----------
+
+def approve_booking(ma_dat_phong, ma_chu_nha) -> dict:
+    booking = booking_repo.get_by_id(ma_dat_phong)
+    if not booking:
+        raise BookingError("Phiếu không tồn tại.")
+    if booking["maChuNha"] != ma_chu_nha:
+        raise BookingError("Bạn không phải chủ nhà của phòng này.")
+    if booking["trangThaiPhieu"] != "Chờ chủ nhà duyệt":
+        raise BookingError(f"Phiếu không ở trạng thái Chờ chủ nhà duyệt.")
+
+    booking_repo.update_status(ma_dat_phong, "Đã xác nhận")
+    calendar_repo.update_range_status(
+        booking["maPhong"], str(booking["ngayNhanPhong"]), str(booking["ngayTraPhong"]), "Kín"
+    )
+    return booking_repo.get_by_id(ma_dat_phong)
+
+
+def reject_booking(ma_dat_phong, ma_chu_nha, ly_do) -> dict:
+    booking = booking_repo.get_by_id(ma_dat_phong)
+    if not booking:
+        raise BookingError("Phiếu không tồn tại.")
+    if booking["maChuNha"] != ma_chu_nha:
+        raise BookingError("Bạn không phải chủ nhà của phòng này.")
+    if booking["trangThaiPhieu"] != "Chờ chủ nhà duyệt":
+        raise BookingError("Phiếu không ở trạng thái Chờ chủ nhà duyệt.")
+    if not ly_do or not ly_do.strip():
+        raise BookingError("Phải nhập lý do từ chối.")
+
+    booking_repo.update_status(ma_dat_phong, "Bị từ chối", ly_do=ly_do)
+    calendar_repo.update_range_status(
+        booking["maPhong"], str(booking["ngayNhanPhong"]), str(booking["ngayTraPhong"]), "Trống"
+    )
+
+    invoice = invoice_repo.get_by_booking(ma_dat_phong)
+    if invoice:
+        refund_amount = _to_decimal(invoice["soTienThanhToan"])
+        invoice_repo.update_status(invoice["soHoaDon"], "Đã hoàn")
+        refund_repo.create({
+            "soBienBan": refund_repo.next_id(),
+            "soHoaDon": invoice["soHoaDon"],
+            "loaiBienBan": "Hủy phòng thường",
+            "noiDungBienBan": f"Chủ nhà từ chối phiếu {ma_dat_phong}. Hoàn 100% tiền phòng.",
+            "lyDoHoanTraDenBu": ly_do,
+            "soTienHoanKhach": refund_amount,
+            "soTienChuyenChuNha": Decimal("0"),
+        })
+    return booking_repo.get_by_id(ma_dat_phong)
+
+
+# ---------- 4. Hủy phòng (theo chính sách) ----------
+
+def _parse_refund_percent(chinh_sach: str, days_before: int) -> int:
+    """Phân tích chinhSachHuy, trả về % hoàn tiền dựa trên số ngày trước nhận phòng.
+
+    Ví dụ: 'Hoàn 100% nếu hủy trước 5 ngày; hoàn 50% trước 48 giờ; không hoàn trong vòng 48 giờ.'
+    """
+    if not chinh_sach:
+        return 100  # Mặc định hoàn 100%
+
+    rules = []
+    parts = re.split(r'[;.]', chinh_sach)
+    for part in parts:
+        part = part.strip().lower()
+        pct_match = re.search(r'(\d+)\s*%', part)
+        day_match = re.search(r'(\d+)\s*ngày', part)
+        hour_match = re.search(r'(\d+)\s*giờ', part)
+
+        if pct_match:
+            pct = int(pct_match.group(1))
+            if day_match:
+                rules.append((int(day_match.group(1)), pct))
+            elif hour_match:
+                hours = int(hour_match.group(1))
+                rules.append((hours / 24, pct))
+        elif 'không hoàn' in part:
+            if hour_match:
+                rules.append((int(hour_match.group(1)) / 24, 0))
+            elif day_match:
+                rules.append((int(day_match.group(1)), 0))
+            else:
+                rules.append((0, 0))
+
+    rules.sort(key=lambda x: x[0], reverse=True)
+
+    for min_days, pct in rules:
+        if days_before >= min_days:
+            return pct
+
+    return 0
+
+
+def cancel_booking(ma_dat_phong, ma_khach, ly_do) -> dict:
+    booking = booking_repo.get_by_id(ma_dat_phong)
+    if not booking:
+        raise BookingError("Phiếu không tồn tại.")
+    if booking["maKhachThue"] != ma_khach:
+        raise BookingError("Bạn không phải người đặt phòng này.")
+
+    cancellable = ["Chờ thanh toán", "Chờ chủ nhà duyệt", "Đã xác nhận"]
+    if booking["trangThaiPhieu"] not in cancellable:
+        raise BookingError(f"Không thể hủy phiếu ở trạng thái {booking['trangThaiPhieu']}.")
+
+    # Tính % hoàn theo chính sách khi phiếu Đã xác nhận
+    tong_tien = _to_decimal(booking["tongTien"])
+    if booking["trangThaiPhieu"] == "Đã xác nhận":
+        ngay_nhan = datetime.strptime(str(booking["ngayNhanPhong"])[:10], "%Y-%m-%d").date()
+        days_before = (ngay_nhan - datetime.now().date()).days
+        chinh_sach = booking.get("chinhSachHuy") or ""
+        refund_pct = _parse_refund_percent(chinh_sach, days_before)
+        refund_amount = (tong_tien * Decimal(str(refund_pct)) / Decimal("100")).quantize(Decimal("1"))
+    elif booking["trangThaiPhieu"] == "Chờ chủ nhà duyệt":
+        refund_amount = tong_tien  # Chưa duyệt → hoàn 100%
+        refund_pct = 100
+    else:
+        refund_amount = Decimal("0")  # Chờ thanh toán → không có tiền
+        refund_pct = 0
+
+    host_amount = tong_tien - refund_amount
+
+    booking_repo.update_status(ma_dat_phong, "Đã hủy", ly_do=ly_do)
+    calendar_repo.update_range_status(
+        booking["maPhong"], str(booking["ngayNhanPhong"]), str(booking["ngayTraPhong"]), "Trống"
+    )
+
+    invoice = invoice_repo.get_by_booking(ma_dat_phong)
+    if invoice:
+        if refund_amount == tong_tien:
+            invoice_repo.update_status(invoice["soHoaDon"], "Đã hoàn")
+        elif refund_amount > 0:
+            invoice_repo.update_status(invoice["soHoaDon"], "Đã hoàn một phần")
+        else:
+            invoice_repo.update_status(invoice["soHoaDon"], "Đã chuyển cho chủ nhà")
+
+        refund_repo.create({
+            "soBienBan": refund_repo.next_id(),
+            "soHoaDon": invoice["soHoaDon"],
+            "loaiBienBan": "Hủy phòng thường",
+            "noiDungBienBan": f"Khách hủy phiếu {ma_dat_phong}. Hoàn {refund_pct}% ({refund_amount}đ).",
+            "lyDoHoanTraDenBu": ly_do,
+            "soTienHoanKhach": refund_amount,
+            "soTienChuyenChuNha": host_amount,
+        })
+
+    from app.database import execute as db_exec
+    db_exec(
+        "UPDATE PHIEUDATPHONG SET hoaHongNenTang = 0, soTienThucNhan = 0 WHERE maDatPhong = ?",
+        (ma_dat_phong,),
+    )
+    return booking_repo.get_by_id(ma_dat_phong)
+
+
+# ---------- 5. Đánh giá ----------
+
+def submit_review(ma_dat_phong, ma_khach, so_sao, nhan_xet):
+    booking = booking_repo.get_by_id(ma_dat_phong)
+    if not booking:
+        raise BookingError("Phiếu không tồn tại.")
+    if booking["maKhachThue"] != ma_khach:
+        raise BookingError("Bạn không phải người đặt phòng này.")
+    if booking["trangThaiPhieu"] != "Hoàn tất":
+        raise BookingError("Chỉ được đánh giá phiếu đã Hoàn tất.")
+    if review_repo.get_by_booking(ma_dat_phong):
+        raise BookingError("Phiếu này đã được đánh giá.")
+    if so_sao < 1 or so_sao > 5:
+        raise BookingError("Số sao phải từ 1 đến 5.")
+
+    review_repo.create(review_repo.next_id(), ma_dat_phong, so_sao, nhan_xet)
+    listing_repo.update_rating(booking["maPhong"])
+
+
+# ---------- 6. Khiếu nại ----------
+
+def submit_dispute(ma_dat_phong, ma_nguoi_gui, loai, noi_dung) -> str:
+    booking = booking_repo.get_by_id(ma_dat_phong)
+    if not booking:
+        raise BookingError("Phiếu không tồn tại.")
+    if booking["trangThaiPhieu"] not in ["Đã xác nhận", "Đang lưu trú", "Hoàn tất"]:
+        raise BookingError("Chỉ được khiếu nại phiếu đã xác nhận hoặc hoàn tất.")
+
+    booking_repo.update_status(ma_dat_phong, "Tranh chấp")
+    invoice_repo.update_status_by_booking(ma_dat_phong, "Tạm dừng chuyển tiền")
+
+    ma_kn = dispute_repo.next_id()
+    dispute_repo.create(ma_kn, ma_dat_phong, ma_nguoi_gui, "Khách thuê", loai, noi_dung)
+    return ma_kn
+
+
+# ---------- 7. Xử lý tranh chấp ----------
+
+def resolve_dispute(ma_kn, ma_admin, quyet_dinh, so_tien_hoan, ly_do):
+    dispute = dispute_repo.get_by_id(ma_kn)
+    if not dispute:
+        raise BookingError("Đơn khiếu nại không tồn tại.")
+    if dispute["trangThaiXuLy"] == "Đã xử lý":
+        raise BookingError("Đơn đã được xử lý.")
+
+    tong_tien = _to_decimal(dispute["tongTienTamGiu"])
+    so_tien_hoan = min(max(_to_decimal(so_tien_hoan), Decimal("0")), tong_tien)
+    so_tien_chuyen = tong_tien - so_tien_hoan
+
+    invoice = invoice_repo.get_by_booking(dispute["maDatPhong"])
+    if not invoice:
+        raise BookingError("Không tìm thấy hóa đơn thanh toán.")
+
+    if so_tien_hoan == tong_tien:
+        invoice_repo.update_status(invoice["soHoaDon"], "Đã hoàn")
+    elif so_tien_hoan > 0:
+        invoice_repo.update_status(invoice["soHoaDon"], "Đã hoàn một phần")
+    else:
+        invoice_repo.update_status(invoice["soHoaDon"], "Đã chuyển cho chủ nhà")
+
+    refund_repo.create({
+        "soBienBan": refund_repo.next_id(),
+        "maKhieuNai": ma_kn,
+        "soHoaDon": invoice["soHoaDon"],
+        "maNguoiLap": ma_admin,
+        "loaiBienBan": "Tranh chấp",
+        "noiDungBienBan": f"Xử lý tranh chấp {ma_kn}: {quyet_dinh}.",
+        "lyDoHoanTraDenBu": ly_do,
+        "soTienHoanKhach": so_tien_hoan,
+        "soTienChuyenChuNha": so_tien_chuyen,
+    })
+    dispute_repo.update_status(ma_kn, "Đã xử lý", nguoi_xu_ly=ma_admin)
+
+
+# ---------- 8. Quá hạn tự động ----------
+
+def check_expired_bookings():
+    """Hủy phiếu quá hạn thanh toán hoặc quá hạn duyệt."""
+    from app.database import fetch_all as fa
+
+    # Quá hạn thanh toán
+    for b in fa(
+        """SELECT * FROM PHIEUDATPHONG
+           WHERE trangThaiPhieu = N'Chờ thanh toán'
+             AND hanThanhToan IS NOT NULL AND hanThanhToan < GETDATE()"""
+    ):
+        _expire_payment(b)
+
+    # Quá hạn duyệt
+    for b in fa(
+        """SELECT p.*, hd.soHoaDon, hd.soTienThanhToan
+           FROM PHIEUDATPHONG p
+           LEFT JOIN HOADONTHANHTOAN hd ON p.maDatPhong = hd.maDatPhong
+           WHERE p.trangThaiPhieu = N'Chờ chủ nhà duyệt'
+             AND p.hanDuyetPhieu IS NOT NULL AND p.hanDuyetPhieu < GETDATE()"""
+    ):
+        booking_repo.update_status(b["maDatPhong"], "Đã hủy", ly_do="Chủ nhà không phản hồi trong 24 giờ.")
+        calendar_repo.update_range_status(
+            b["maPhong"], str(b["ngayNhanPhong"]), str(b["ngayTraPhong"]), "Trống"
+        )
+        if b.get("soHoaDon"):
+            invoice_repo.update_status(b["soHoaDon"], "Đã hoàn")
+            refund_repo.create({
+                "soBienBan": refund_repo.next_id(),
+                "soHoaDon": b["soHoaDon"],
+                "loaiBienBan": "Hủy phòng thường",
+                "noiDungBienBan": f"Chủ nhà quá hạn duyệt phiếu {b['maDatPhong']}. Hoàn 100%.",
+                "lyDoHoanTraDenBu": "Chủ nhà không phản hồi trong 24 giờ.",
+                "soTienHoanKhach": _to_decimal(b["soTienThanhToan"]),
+                "soTienChuyenChuNha": Decimal("0"),
+            })
+
+
+def _expire_payment(booking):
+    booking_repo.update_status(booking["maDatPhong"], "Đã hủy", ly_do="Quá hạn thanh toán (20 phút).")
+    calendar_repo.update_range_status(
+        booking["maPhong"], str(booking["ngayNhanPhong"]), str(booking["ngayTraPhong"]), "Trống"
+    )

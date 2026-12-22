@@ -1,41 +1,82 @@
-"""Shared template engine and context helpers."""
+"""Template engine, session helpers, context — gọi check_expired khi truy cập."""
 
 from pathlib import Path
+from decimal import Decimal
 from fastapi import Request
 from fastapi.templating import Jinja2Templates
+from starlette.responses import RedirectResponse
+
+from app.repositories import user_repo
 
 BASE_DIR = Path(__file__).resolve().parent
 templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
 
 
-def format_vnd(amount: int | float | None) -> str:
+def format_vnd(amount) -> str:
     if amount is None:
         return "0đ"
-    return f"{int(amount):,}".replace(",", ".") + "đ"
+    if isinstance(amount, Decimal):
+        return f"{int(amount):,}".replace(",", ".") + "đ"
+    return f"{int(float(amount)):,}".replace(",", ".") + "đ"
 
 
 templates.env.filters["vnd"] = format_vnd
 
 
-def get_role(request: Request, default: str = "guest") -> str:
-    return request.cookies.get("vt_role", default)
+def get_current_user(request: Request) -> dict | None:
+    ma = request.session.get("user_id")
+    if not ma:
+        return None
+    return user_repo.find_by_id(ma)
 
 
-def base_ctx(
-    request: Request,
-    *,
-    title: str,
-    active_nav: str = "",
-    force_role: str | None = None,
-    flush_main: bool = False,
-    **extra,
-) -> dict:
-    role = force_role if force_role is not None else get_role(request)
+def require_login(request: Request) -> dict:
+    user = get_current_user(request)
+    if not user:
+        raise _LoginRequired()
+    return user
+
+
+def require_role(request: Request, role: str) -> dict:
+    user = require_login(request)
+    if user["vaiTro"] != role:
+        raise _LoginRequired()
+    return user
+
+
+class _LoginRequired(Exception):
+    pass
+
+
+def login_redirect():
+    return RedirectResponse(url="/login", status_code=303)
+
+
+def _run_expired_check():
+    """Chạy check quá hạn — gọi mỗi khi render trang liên quan."""
+    try:
+        from app.services.booking_service import check_expired_bookings
+        check_expired_bookings()
+    except Exception:
+        pass  # Không block request nếu check lỗi
+
+
+def base_ctx(request: Request, *, title: str, active_nav: str = "",
+             flush_main: bool = False, **extra) -> dict:
+    _run_expired_check()
+
+    user = get_current_user(request)
+    role = "visitor"
+    if user:
+        role_map = {"Khách thuê": "guest", "Chủ nhà": "host", "Quản trị viên": "admin"}
+        role = role_map.get(user["vaiTro"], "guest")
+
     ctx = {
         "request": request,
         "title": title,
         "active_nav": active_nav,
         "active_role": role,
+        "current_user": user,
         "flush_main": flush_main,
     }
     ctx.update(extra)

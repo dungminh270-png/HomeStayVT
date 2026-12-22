@@ -1,4 +1,7 @@
-﻿USE master;
+﻿SET QUOTED_IDENTIFIER ON;
+SET ANSI_NULLS ON;
+GO
+USE master;
 GO
 
 IF EXISTS (SELECT name FROM sys.databases WHERE name = N'HomestayVT')
@@ -15,7 +18,7 @@ USE HomestayVT;
 GO
 
 -- ============================================================
--- BANG 1: NGUOIDUNG (Lop cha - Generalization)
+-- BANG 1: NGUOIDUNG (Lop cha)
 -- ============================================================
 CREATE TABLE NGUOIDUNG
 (

@@ -13,6 +13,7 @@ class NguoiDung:
     vaiTro: str  # 'Khách thuê' | 'Chủ nhà' | 'Quản trị viên'
     trangThaiTK: str  # 'Chờ kích hoạt' | 'Hoạt động' | 'Chờ xác minh' | 'Đã khóa'
     ngayTao: str
+    matKhau: str = ""
 
 
 @dataclass
@@ -36,6 +37,7 @@ class ChuNha(NguoiDung):
 
 @dataclass
 class QuanTriVien(NguoiDung):
+    maNguoiDung: str
     maNVQuanTri: str = ""
     boPhan: Optional[str] = None
 
@@ -59,34 +61,37 @@ class BaiDangPhong:
     maPhong: str
     maChuNha: str
     tenHomestay: str
-    loaiPhong: str
-    khuVuc: str
     diaChi: str
-    moTa: str
     sucChuaToiDa: int
-    soPhongNgu: int
-    soGiuong: int
-    giaPhongDem: int
-    chinhSachHuy: str
+    giaPhongDem: float
+    trangThaiBaiDang: str = "Nháp"
+    loaiPhong: Optional[str] = "Nguyên căn"
+    khuVuc: Optional[str] = None
+    moTa: Optional[str] = None
+    soPhongNgu: Optional[int] = None
+    soGiuong: Optional[int] = None
+    chinhSachHuy: Optional[str] = None
     diemDanhGiaTB: float = 0.0
-    trangThaiBaiDang: str = "Nháp"  # 'Nháp' | 'Chờ duyệt' | 'Đã duyệt' | 'Bị từ chối' | 'Đã ẩn'
     maNguoiDuyet: Optional[str] = None
     lyDoTuChoi: Optional[str] = None
     ngayDuyet: Optional[str] = None
     tienIch: List[str] = field(default_factory=list)
     hinhAnh: List[str] = field(default_factory=list)
     tenChuNha: str = ""
-    xacMinhChuNha: bool = True
+    xacMinhChuNha: bool = False
 
 
 @dataclass
 class LichPhong:
     maPhong: str
-    ngay: str  # YYYY-MM-DD
-    trangThaiLich: str  # 'Trống' | 'Kín' | 'Chờ' | 'Khóa'
-    giaTheoNgay: Optional[int] = None
+    ngay: str
+    trangThaiLich: str = "Trống"
+    giaTheoNgay: Optional[float] = None
     ghiChu: Optional[str] = None
+    ngayCapNhat: Optional[str] = None
 
+
+    
 
 @dataclass
 class PhieuDatPhong:
@@ -95,24 +100,23 @@ class PhieuDatPhong:
     maPhong: str
     ngayLap: str
     ngayNhanPhong: str
-    gioNhanPhong: str
     ngayTraPhong: str
     soDemLuuTru: int
     soLuongKhach: int
-    tongTien: int
-    hoaHongNenTang: int
-    soTienThucNhan: int
+    tongTien: float
     trangThaiPhieu: str
-    # 'Chờ thanh toán' | 'Chờ chủ nhà duyệt' | 'Đã xác nhận' | 'Đang lưu trú' | 'Hoàn tất' | 'Tranh chấp' | 'Đã hủy' | 'Bị từ chối'
+    gioNhanPhong: Optional[str] = None
     yeuCauDacBiet: Optional[str] = None
     hanThanhToan: Optional[str] = None
     hanDuyetPhieu: Optional[str] = None
+    hoaHongNenTang: float = 0
+    soTienThucNhan: float = 0
     lyDoTuChoiHuy: Optional[str] = None
-    # Convenience display fields for templates
     tenHomestay: str = ""
     khuVuc: str = ""
     tenKhachThue: str = ""
     sdtKhachThue: str = ""
+    emailKhachThue: str = ""
     tenChuNha: str = ""
     daDanhGia: bool = False
 
@@ -121,23 +125,25 @@ class PhieuDatPhong:
 class HoaDonThanhToan:
     soHoaDon: str
     maDatPhong: str
-    maGiaoDich: str
     ngayLap: str
     phuongThucTT: str  # 'Chuyển khoản ngân hàng' | 'Ví điện tử MoMo' | 'Thẻ tín dụng / ghi nợ'
-    soTienThanhToan: int
-    trangThaiThanhToan: str
+    soTienThanhToan: float
+    trangThaiThanhToan: str = "Đã thanh toán"
+    maGiaoDich: Optional[str] = None
 
 
 @dataclass
 class DanhGia:
     maDanhGia: str
     maDatPhong: str
-    maPhong: str
-    tenKhachThue: str
     soSao: int
-    nhanXet: str
     ngayDanhGia: str
+    nhanXet: Optional[str] = None
+    hinhAnhDinhKem: Optional[str] = None
     nhanXacThuc: bool = True
+    # Joined
+    tenKhachThue: str = ""
+    maPhong: str = ""
 
 
 @dataclass
@@ -145,27 +151,30 @@ class DonKhieuNai:
     maKhieuNai: str
     maDatPhong: str
     maNguoiGui: str
-    benKhieuNai: str  # 'Khách thuê' | 'Chủ nhà'
+    benKhieuNai: str
     ngayGui: str
     loaiKhieuNai: str
     noiDung: str
-    trangThaiXuLy: str  # 'Chờ xử lý' | 'Chờ giải trình' | 'Chờ hoàn tiền' | 'Đã xử lý'
+    trangThaiXuLy: str = "Chờ xử lý"
     maNguoiXuLy: Optional[str] = None
     bangChungBenKhieuNai: Optional[str] = None
     giaiTrinhBenBiKhieuNai: Optional[str] = None
     bangChungBenBiKhieuNai: Optional[str] = None
     hanGiaiTrinh: Optional[str] = None
     ngayXuLy: Optional[str] = None
-    # Display fields
+    # Joined display
     tenHomestay: str = ""
     tenKhachThue: str = ""
     tenChuNha: str = ""
-    tongTienTamGiu: int = 0
-    quyetDinh: Optional[str] = None  # 'Hoàn toàn bộ' | 'Hoàn một phần' | 'Không hoàn'
-    soTienHoanKhach: int = 0
-    soTienChuyenChuNha: int = 0
+    tongTienTamGiu: float = 0
+    quyetDinh: Optional[str] = None
+    soTienHoanKhach: float = 0
+    soTienChuyenChuNha: float = 0
     lyDoQuyetDinh: Optional[str] = None
     soBienBan: Optional[str] = None
+
+
+
 
 
 @dataclass
@@ -173,11 +182,11 @@ class BienBanHoanTien:
     soBienBan: str
     soHoaDon: str
     ngayLap: str
-    loaiBienBan: str  # 'Hủy phòng thường' | 'Tranh chấp' | 'Thương lượng'
+    loaiBienBan: str
     noiDungBienBan: str
-    soTienHoanKhach: int = 0
-    soTienChuyenChuNha: int = 0
-    soTienBoiThuongBoSung: int = 0
+    soTienHoanKhach: float = 0
+    soTienChuyenChuNha: float = 0
+    soTienBoiThuongBoSung: float = 0
     maKhieuNai: Optional[str] = None
     maNguoiLap: Optional[str] = None
     lyDoHoanTraDenBu: Optional[str] = None
