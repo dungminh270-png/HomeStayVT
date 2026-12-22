@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="container">
+  <div class="page-header">
+    <h1 class="page-title">Kiểm duyệt bài đăng</h1>
+  </div>
+
+  <div class="tabs">
+    <a href="/admin/moderation?tab=pending" class="tab {{ 'active' if tab == 'pending' else '' }}">Chờ duyệt ({{ counts.pending }})</a>
+    <a href="/admin/moderation?tab=approved" class="tab {{ 'active' if tab == 'approved' else '' }}">Đã duyệt ({{ counts.approved }})</a>
+    <a href="/admin/moderation?tab=rejected" class="tab {{ 'active' if tab == 'rejected' else '' }}">Bị từ chối ({{ counts.rejected }})</a>
+  </div>
+
+  {% if listings %}
+    <div class="split-layout">
+      <!-- Left List -->
+      <div class="list-panel">
+        {% for p in listings %}
+          <a href="/admin/moderation?tab={{ tab }}&selected={{ p.maPhong }}"
+             class="list-item {{ 'active' if active and p.maPhong == active.maPhong else '' }}">
+            <div class="list-item__head">
+              <span class="list-item__title">{{ p.tenHomestay }}</span>
+              <span class="badge {{ 'badge--amber' if p.trangThaiBaiDang == 'Chờ duyệt' else ('badge--green' if p.trangThaiBaiDang == 'Đã duyệt' else 'badge--gray') }}">
+                {{ p.trangThaiBaiDang }}
+              </span>
+            </div>
+            <div class="list-item__sub">Chủ nhà {{ p.tenChuNha }} · {{ p.khuVuc }}</div>
+          </a>
+        {% endfor %}
+      </div>
+
+      <!-- Right Detail (M11 / M11b / M11c) -->
+      {% if active %}
+        <div class="card">
+          <div class="flex-between mb-8">
+            <h2 class="section-title" style="margin:0;">{{ active.tenHomestay }}</h2>
+            <span class="badge {{ 'badge--amber' if active.trangThaiBaiDang == 'Chờ duyệt' else ('badge--green' if active.trangThaiBaiDang == 'Đã duyệt' else 'badge--gray') }}">
+              {{ active.trangThaiBaiDang }}
+            </span>
+          </div>
+          <p class="text-sm text-muted">
+            {{ active.diaChi }} · {{ active.giaPhongDem|vnd }} / đêm · {{ active.sucChuaToiDa }} khách · {{ active.loaiPhong }}
+          </p>
+
+          <div class="img-placeholder-grid">
+            {% for i in range(3) %}
+              <div class="img-placeholder">{{ active.hinhAnh[i] if active.hinhAnh|length > i else "Ảnh " ~ (i + 1) }}</div>
+            {% endfor %}
+          </div>
+
+          <p class="text-sm mb-16">{{ active.moTa }}</p>
+
+          <div class="summary-row" style="border-top:1px solid var(--border); padding-top:12px;">
+            <span class="text-muted">Chủ nhà</span>
+            <span class="fw-600">
+              {{ active.tenChuNha }} ·
+              {% if active.xacMinhChuNha %}
+                <span class="text-primary">CCCD đã xác minh</span>
+              {% else %}
+                <span style="color:var(--status-amber-text);">Chờ xác minh CCCD</span>
+              {% endif %}
+            </span>
+          </div>
+
+          {% if tab == "pending" %}
+            <form method="post" action="/admin/moderation/{{ active.maPhong }}/decide" class="mt-16">
+              <div class="fw-700 text-sm mb-8">Danh mục kiểm tra</div>
+              <div style="display:flex; flex-direction:column; gap:6px; margin-bottom:16px;" class="text-sm">
+                <label class="flex-center gap-8"><input type="checkbox" checked> Ảnh thật, rõ nét</label>
+                <label class="flex-center gap-8"><input type="checkbox" checked> Mô tả khớp địa chỉ & tiện ích</label>
+                <label class="flex-center gap-8"><input type="checkbox"> Giá phù hợp khu vực</label>
+              </div>
+
+              <div class="form-group">
+                <label class="form-label">Lý do (bắt buộc khi từ chối)</label>
+                <textarea name="ly_do" class="form-control" placeholder="Nhập lý do từ chối để chủ nhà chỉnh sửa và gửi lại..."></textarea>
+              </div>
+
+              <div class="flex gap-12">
+                <button type="submit" name="decision" value="approve" class="btn btn--primary">Duyệt bài đăng</button>
+                <button type="submit" name="decision" value="reject" class="btn btn--outline">Từ chối</button>
+              </div>
+            </form>
+          {% elif tab == "approved" %}
+            <div class="mt-16 card card--soft">
+              <div class="fw-700 text-sm mb-8">Kết quả kiểm duyệt</div>
+              <div class="text-sm text-muted">✓ Ảnh thật, rõ nét · ✓ Mô tả khớp địa chỉ · ✓ Giá phù hợp khu vực</div>
+              <div class="summary-row mt-8">
+                <span class="text-muted">Duyệt bởi</span>
+                <span class="fw-600">Quản trị viên · {{ active.ngayDuyet or "05/09/2026" }}</span>
+              </div>
+              <div class="summary-row" style="padding-bottom:0;">
+                <span class="text-muted">Trạng thái hiển thị</span>
+                <span class="badge badge--green">Đang hiển thị cho khách thuê</span>
+              </div>
+            </div>
+          {% else %}
+            <div class="mt-16 alert alert--warning">
+              <div class="fw-700 mb-8">Lý do từ chối:</div>
+              <div>{{ active.lyDoTuChoi }}</div>
+              <div class="text-xs mt-8">Từ chối bởi Quản trị viên · {{ active.ngayDuyet or "12/12/2026" }}. Chủ nhà đã được thông báo và có thể sửa bài để gửi duyệt lại.</div>
+            </div>
+          {% endif %}
+        </div>
+      {% endif %}
+    </div>
+  {% else %}
+    <div class="card card--soft" style="text-align:center; padding:44px;">
+      <p class="text-muted">Không có bài đăng nào trong mục này.</p>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

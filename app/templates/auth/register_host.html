@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="container">
+  <div class="auth-wrap auth-wrap--wide">
+    <div class="auth-card">
+      <h1 class="page-title" style="font-size:22px;">Đăng ký trở thành Chủ nhà</h1>
+      <p class="page-subtitle mb-24">
+        Cung cấp thông tin CCCD và tài khoản ngân hàng để xác minh hồ sơ chủ nhà.
+      </p>
+
+      <form method="post" action="/register/host">
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Họ và tên *</label>
+            <input type="text" name="ho_ten" class="form-control" placeholder="Trần Hoàng Nam" required>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Số điện thoại *</label>
+            <input type="tel" name="so_dien_thoai" class="form-control" placeholder="0912 345 678" required>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Email *</label>
+          <input type="email" name="email" class="form-control" placeholder="chunha@email.com" required>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Số CCCD (12 số) *</label>
+            <input type="text" name="so_cccd" class="form-control" placeholder="077095001234" maxlength="12" required>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Địa chỉ liên hệ</label>
+            <input type="text" name="dia_chi" class="form-control" placeholder="TP. Vũng Tàu">
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Ngân hàng nhận thanh toán</label>
+            <select name="ngan_hang" class="form-control">
+              <option>Vietcombank</option>
+              <option>Techcombank</option>
+              <option>MB Bank</option>
+              <option>BIDV</option>
+              <option>ACB</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Số tài khoản</label>
+            <input type="text" name="so_tai_khoan" class="form-control" placeholder="0123456789">
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Hồ sơ pháp lý / Ảnh CCCD</label>
+          <input type="file" class="form-control" accept="image/*,.pdf">
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Mật khẩu *</label>
+            <input type="password" name="mat_khau" class="form-control" required>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Xác nhận mật khẩu *</label>
+            <input type="password" name="xac_nhan" class="form-control" required>
+          </div>
+        </div>
+
+        <button type="submit" class="btn btn--primary btn--block btn--lg mt-8">Gửi hồ sơ đăng ký Chủ nhà</button>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

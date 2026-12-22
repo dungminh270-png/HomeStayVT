@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="container">
+  <div class="page-header">
+    <h1 class="page-title">Báo cáo doanh thu</h1>
+    <div class="flex gap-8">
+      <input type="date" class="form-control" value="2026-07-01" style="width:auto;">
+      <input type="date" class="form-control" value="2026-12-31" style="width:auto;">
+    </div>
+  </div>
+
+  <div class="kpi-grid">
+    <div class="kpi-card">
+      <div class="kpi-card__label">Tổng lượt đặt hoàn tất</div>
+      <div class="kpi-card__value">57</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-card__label">Tổng doanh thu gộp</div>
+      <div class="kpi-card__value">138.600.000đ</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-card__label">Hoa hồng nền tảng (10%)</div>
+      <div class="kpi-card__value">13.860.000đ</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-card__label">Doanh thu thực nhận</div>
+      <div class="kpi-card__value kpi-card__value--primary">124.740.000đ</div>
+    </div>
+  </div>
+
+  <div class="card mb-24">
+    <h2 class="section-title">Doanh thu thực nhận theo tháng (6 tháng gần nhất)</h2>
+    <div class="bar-chart">
+      {% for m in monthly %}
+        <div class="bar-col">
+          <div class="bar-col__val">{{ (m.revenue // 1000000) }}tr</div>
+          <div class="bar-col__bar" style="height:{{ m.pct }}%;"></div>
+          <div class="bar-col__lbl">{{ m.month }}</div>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Homestay</th>
+          <th>Khu vực</th>
+          <th>Lượt đặt</th>
+          <th>Doanh thu gộp</th>
+          <th>Hoa hồng (10%)</th>
+          <th>Thực nhận</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in by_property %}
+          <tr>
+            <td class="fw-700">{{ row.name }}</td>
+            <td>{{ row.khuVuc }}</td>
+            <td>{{ row.bookings }}</td>
+            <td>{{ row.gross|vnd }}</td>
+            <td class="text-muted">{{ row.fee|vnd }}</td>
+            <td class="fw-700 text-primary">{{ row.net|vnd }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,143 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="container">
+  <div class="page-header">
+    <h1 class="page-title">Bài đăng của tôi</h1>
+    <button type="button" class="btn btn--primary" data-modal-open="modalCreateListing">+ Thêm bài đăng</button>
+  </div>
+
+  <div class="chips mb-24">
+    {% for st, lbl in [("all", "Tất cả (" ~ all_count ~ ")"), ("Đã duyệt", "Đã duyệt"), ("Chờ duyệt", "Chờ duyệt"), ("Bị từ chối", "Bị từ chối"), ("Nháp", "Nháp"), ("Đã ẩn", "Đã ẩn")] %}
+      <a href="/host/listings?status={{ st }}" class="chip {{ 'active' if current_status == st else '' }}">{{ lbl }}</a>
+    {% endfor %}
+  </div>
+
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Homestay</th>
+          <th>Khu vực / Loại</th>
+          <th>Giá / đêm</th>
+          <th>Sức chứa</th>
+          <th>Trạng thái</th>
+          <th>Thao tác</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for p in listings %}
+          <tr>
+            <td>
+              <div class="fw-700">{{ p.tenHomestay }}</div>
+              <div class="text-xs text-muted">{{ p.diaChi }}</div>
+              {% if p.lyDoTuChoi %}
+                <div class="text-xs" style="color:var(--status-red-text); margin-top:4px;">Lý do từ chối: {{ p.lyDoTuChoi }}</div>
+              {% endif %}
+            </td>
+            <td>{{ p.khuVuc }} · {{ p.loaiPhong }}</td>
+            <td class="fw-600 text-primary">{{ p.giaPhongDem|vnd }}</td>
+            <td>{{ p.sucChuaToiDa }} khách ({{ p.soPhongNgu }} PN)</td>
+            <td>
+              {% if p.trangThaiBaiDang == "Đã duyệt" %}
+                <span class="badge badge--green">{{ p.trangThaiBaiDang }}</span>
+              {% elif p.trangThaiBaiDang == "Chờ duyệt" %}
+                <span class="badge badge--amber">{{ p.trangThaiBaiDang }}</span>
+              {% elif p.trangThaiBaiDang == "Bị từ chối" %}
+                <span class="badge badge--red">{{ p.trangThaiBaiDang }}</span>
+              {% else %}
+                <span class="badge badge--gray">{{ p.trangThaiBaiDang }}</span>
+              {% endif %}
+            </td>
+            <td>
+              <div class="flex gap-8">
+                {% if p.trangThaiBaiDang == "Đã duyệt" %}
+                  <a href="/host/calendar?ma_phong={{ p.maPhong }}" class="btn btn--outline btn--sm">Lịch</a>
+                  <form method="post" action="/host/listings/{{ p.maPhong }}/status">
+                    <input type="hidden" name="new_status" value="Đã ẩn">
+                    <button type="submit" class="btn btn--ghost btn--sm">Ẩn</button>
+                  </form>
+                {% elif p.trangThaiBaiDang in ("Nháp", "Bị từ chối", "Đã ẩn") %}
+                  <form method="post" action="/host/listings/{{ p.maPhong }}/status">
+                    <input type="hidden" name="new_status" value="Chờ duyệt">
+                    <button type="submit" class="btn btn--primary btn--sm">Gửi duyệt</button>
+                  </form>
+                {% else %}
+                  <span class="text-xs text-muted">Đang chờ Admin</span>
+                {% endif %}
+              </div>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Modal: Thêm bài đăng mới -->
+<div class="modal-backdrop" id="modalCreateListing">
+  <div class="modal-dialog" style="max-width:620px;">
+    <div class="modal-header">
+      <h3 class="modal-title">Thêm bài đăng homestay mới</h3>
+      <button type="button" class="modal-close" data-modal-close>×</button>
+    </div>
+    <form method="post" action="/host/listings/create">
+      <div class="modal-body">
+        <div class="form-group">
+          <label class="form-label">Tên homestay *</label>
+          <input type="text" name="ten_homestay" class="form-control" placeholder="VD: Bãi Dứa Garden Villa" required>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Khu vực *</label>
+            <select name="khu_vuc" class="form-control">
+              <option>Vũng Tàu</option>
+              <option>Đà Lạt</option>
+              <option>Hội An</option>
+              <option>Sa Pa</option>
+              <option>Bảo Lộc</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Loại phòng</label>
+            <select name="loai_phong" class="form-control">
+              <option>Nguyên căn</option>
+              <option>Căn hộ</option>
+              <option>Phòng riêng</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Địa chỉ chi tiết *</label>
+          <input type="text" name="dia_chi" class="form-control" placeholder="Số nhà, đường, phường/xã, thành phố" required>
+        </div>
+        <div class="form-row-3">
+          <div class="form-group">
+            <label class="form-label">Giá / đêm (VNĐ) *</label>
+            <input type="number" name="gia_dem" class="form-control" value="1200000" step="50000" min="100000" required>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Sức chứa tối đa *</label>
+            <input type="number" name="suc_chua" class="form-control" value="4" min="1" required>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Số phòng ngủ</label>
+            <input type="number" name="so_phong_ngu" class="form-control" value="2" min="0">
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Mô tả chi tiết</label>
+          <textarea name="mo_ta" class="form-control" placeholder="Mô tả không gian, vị trí, điểm nổi bật..."></textarea>
+        </div>
+        <div class="form-group" style="margin-bottom:0;">
+          <label class="form-label">Chính sách hủy phòng</label>
+          <input type="text" name="chinh_sach_huy" class="form-control" value="Hoàn 100% trước 3 ngày; hoàn 50% trước 24 giờ.">
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="submit" name="submit_action" value="Nháp" class="btn btn--outline">Lưu nháp</button>
+        <button type="submit" name="submit_action" value="Chờ duyệt" class="btn btn--primary">Gửi kiểm duyệt</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

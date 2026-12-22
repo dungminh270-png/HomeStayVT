@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="container">
+  <div class="page-header">
+    <h1 class="page-title">Lịch phòng</h1>
+
+    <form method="get" action="/host/calendar" class="flex-center gap-12">
+      <label class="text-sm fw-600">Chọn homestay:</label>
+      <select name="ma_phong" class="form-control" style="width:240px;" onchange="this.form.submit()">
+        {% for p in listings %}
+          <option value="{{ p.maPhong }}" {{ 'selected' if selected_listing and p.maPhong == selected_listing.maPhong else '' }}>
+            {{ p.tenHomestay }} ({{ p.khuVuc }})
+          </option>
+        {% endfor %}
+      </select>
+    </form>
+  </div>
+
+  <div class="flex-between mb-16" style="flex-wrap:wrap; gap:12px;">
+    <h2 class="section-title" style="margin:0;">Tháng 12 / 2026 — {{ selected_listing.tenHomestay }}</h2>
+    <div class="flex gap-12 text-xs">
+      <span class="badge badge--gray" style="background:#FFF; border:1px solid var(--border);">Trống</span>
+      <span class="badge badge--teal">Kín (Đã đặt)</span>
+      <span class="badge badge--amber">Chờ duyệt</span>
+      <span class="badge badge--gray">Khóa (Chủ nhà chặn)</span>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="calendar-grid mb-8">
+      {% for dow in ["T2", "T3", "T4", "T5", "T6", "T7", "CN"] %}
+        <div class="calendar-dow">{{ dow }}</div>
+      {% endfor %}
+    </div>
+    <div class="calendar-grid">
+      <!-- Dec 1, 2026 is Tuesday -> 1 empty offset cell -->
+      <div class="cal-cell cal-cell--empty"></div>
+      {% for d in days %}
+        {% set cls = "trong" if d.trangThaiLich == "Trống" else ("kin" if d.trangThaiLich == "Kín" else ("cho" if d.trangThaiLich == "Chờ" else "khoa")) %}
+        <div class="cal-cell cal-cell--{{ cls }}"
+             onclick="openCalModal('{{ d.ngay }}', '{{ d.trangThaiLich }}', {{ d.giaTheoNgay or selected_listing.giaPhongDem }})">
+          <div class="cal-cell__day">
+            <span>{{ d.ngay.split('-')[2] }}</span>
+            <span class="cal-cell__status">{{ d.trangThaiLich }}</span>
+          </div>
+          <div class="cal-cell__price">{{ ((d.giaTheoNgay or selected_listing.giaPhongDem) // 1000) }}k</div>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+
+<!-- Modal cập nhật ngày -->
+<div class="modal-backdrop" id="modalCalDay">
+  <div class="modal-dialog" style="max-width:420px;">
+    <div class="modal-header">
+      <h3 class="modal-title">Cập nhật lịch ngày <span id="calDayTitle"></span></h3>
+      <button type="button" class="modal-close" data-modal-close>×</button>
+    </div>
+    <form method="post" action="/host/calendar/update">
+      <div class="modal-body">
+        <input type="hidden" name="ma_phong" value="{{ selected_listing.maPhong }}">
+        <input type="hidden" name="ngay" id="calNgayInput">
+        <div class="form-group">
+          <label class="form-label">Trạng thái lịch</label>
+          <select name="trang_thai" id="calTrangThaiInput" class="form-control">
+            <option value="Trống">Trống (Mở đặt phòng)</option>
+            <option value="Khóa">Khóa (Chủ nhà chặn ngày)</option>
+            <option value="Kín">Kín</option>
+            <option value="Chờ">Chờ</option>
+          </select>
+        </div>
+        <div class="form-group" style="margin-bottom:0;">
+          <label class="form-label">Giá phòng ngày này (VNĐ)</label>
+          <input type="number" name="gia_theo_ngay" id="calGiaInput" class="form-control" step="50000" min="100000" required>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn--outline" data-modal-close>Hủy</button>
+        <button type="submit" class="btn btn--primary">Lưu thay đổi</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  function openCalModal(ngay, status, price) {
+    document.getElementById("calDayTitle").textContent = ngay;
+    document.getElementById("calNgayInput").value = ngay;
+    document.getElementById("calTrangThaiInput").value = status;
+    document.getElementById("calGiaInput").value = price;
+    document.getElementById("modalCalDay").classList.add("open");
+  }
+</script>
+{% endblock %}

@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{{ title or "Vũng Tàu Homestay" }} — Vũng Tàu Homestay</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a href="/" class="brand-logo">
+        VŨNG TÀU HOMESTAY
+      </a>
+
+      <nav class="header-nav">
+        {% if active_role == "host" %}
+          <a href="/host" class="{{ 'active' if active_nav == 'host_home' else '' }}">Trang chủ</a>
+          <a href="/host/listings" class="{{ 'active' if active_nav == 'host_listings' else '' }}">Bài đăng</a>
+          <a href="/host/calendar" class="{{ 'active' if active_nav == 'host_calendar' else '' }}">Lịch phòng</a>
+          <a href="/host/bookings" class="{{ 'active' if active_nav == 'host_bookings' else '' }}">Yêu cầu đặt phòng</a>
+          <a href="/host/disputes" class="{{ 'active' if active_nav == 'host_disputes' else '' }}">Khiếu nại</a>
+          <a href="/host/revenue" class="{{ 'active' if active_nav == 'host_revenue' else '' }}">Doanh thu</a>
+        {% elif active_role == "admin" %}
+          <a href="/admin" class="{{ 'active' if active_nav == 'admin_home' else '' }}">Trang chủ</a>
+          <a href="/admin/moderation" class="{{ 'active' if active_nav == 'admin_moderation' else '' }}">Kiểm duyệt bài đăng</a>
+          <a href="/admin/accounts" class="{{ 'active' if active_nav == 'admin_accounts' else '' }}">Quản lý tài khoản</a>
+          <a href="/admin/disputes" class="{{ 'active' if active_nav == 'admin_disputes' else '' }}">Xử lý tranh chấp</a>
+          <a href="/admin/stats" class="{{ 'active' if active_nav == 'admin_stats' else '' }}">Thống kê</a>
+        {% else %}
+          <a href="/" class="{{ 'active' if active_nav == 'home' else '' }}">Tìm phòng</a>
+          <a href="/trips" class="{{ 'active' if active_nav == 'trips' else '' }}">Chuyến đi</a>
+          <a href="/register/host" class="{{ 'active' if active_nav == 'become_host' else '' }}">Trở thành chủ nhà</a>
+        {% endif %}
+      </nav>
+
+      <div class="header-actions">
+        {% if active_role == "visitor" %}
+          <a href="/login" class="btn btn--outline btn--sm">Đăng nhập</a>
+          <a href="/register" class="btn btn--primary btn--sm">Đăng ký</a>
+        {% else %}
+          <div class="role-switcher">
+            <button type="button" class="role-pill" id="roleSwitcherBtn">
+              {% if active_role == "host" %}
+                Lan Anh ▾
+              {% elif active_role == "admin" %}
+                Quản trị viên ▾
+              {% else %}
+                Nguyễn Văn An ▾
+              {% endif %}
+            </button>
+            <div class="role-menu" id="roleSwitcherMenu">
+              <div class="role-menu__label">Chuyển tài khoản</div>
+              <a href="/switch-role/guest">Nguyễn Văn An (Khách thuê)</a>
+              <a href="/switch-role/host">Lan Anh (Chủ nhà)</a>
+              <a href="/switch-role/admin">Quản trị viên</a>
+              <hr>
+              <a href="/">Trang đặt phòng</a>
+              <a href="/switch-role/visitor">Đăng xuất</a>
+            </div>
+          </div>
+        {% endif %}
+      </div>
+    </div>
+  </header>
+
+  <main class="main-content {{ 'main-content--flush' if flush_main else '' }}">
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-grid">
+        <div>
+          <div class="footer-brand">VŨNG TÀU HOMESTAY</div>
+          <p class="footer-desc">
+            Nền tảng đặt homestay trực tiếp từ chủ nhà đã xác minh, tiền phòng được tạm giữ an toàn.
+          </p>
+        </div>
+        <div class="footer-col">
+          <h4>Khám phá</h4>
+          <ul>
+            <li><a href="/?khu_vuc=Vũng+Tàu">Vũng Tàu</a></li>
+            <li><a href="/?khu_vuc=Đà+Lạt">Đà Lạt</a></li>
+            <li><a href="/?khu_vuc=Hội+An">Hội An</a></li>
+          </ul>
+        </div>
+        <div class="footer-col">
+          <h4>Chủ nhà</h4>
+          <ul>
+            <li><a href="/host/listings">Đăng bài cho thuê</a></li>
+            <li><a href="/host/calendar">Quản lý lịch phòng</a></li>
+            <li><a href="/host/revenue">Báo cáo doanh thu</a></li>
+          </ul>
+        </div>
+        <div class="footer-col">
+          <h4>Hỗ trợ</h4>
+          <ul>
+            <li><a href="/trips">Chính sách hủy phòng</a></li>
+            <li><a href="/trips?tab=completed">Gửi khiếu nại</a></li>
+            <li>hotro@vungtauhomestay.vn</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <script src="/static/js/app.js"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

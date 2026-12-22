@@ -1,0 +1,157 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="container">
+  <div class="mb-16 text-sm text-muted">
+    <a href="/" class="text-primary">Trang chủ</a> / {{ listing.khuVuc }} / <span>{{ listing.tenHomestay }}</span>
+  </div>
+
+  <div class="page-header mb-16">
+    <div>
+      <div class="flex-center gap-8 mb-8">
+        <span class="badge badge--teal">{{ listing.loaiPhong }}</span>
+        <span class="badge badge--green">Chủ nhà đã xác minh CCCD</span>
+      </div>
+      <h1 class="page-title">{{ listing.tenHomestay }}</h1>
+      <p class="page-subtitle">★ {{ "%.1f"|format(listing.diemDanhGiaTB) }} ({{ reviews|length }} đánh giá) · {{ listing.diaChi }}</p>
+    </div>
+  </div>
+
+  <!-- Gallery (M03) -->
+  <div class="gallery-grid">
+    <div class="gallery-main">{{ listing.hinhAnh[0] if listing.hinhAnh|length > 0 else "Ảnh chính" }}</div>
+    <div class="gallery-side">
+      {% for i in range(1, 5) %}
+        <div class="gallery-thumb">
+          {{ listing.hinhAnh[i] if listing.hinhAnh|length > i else "Ảnh " ~ (i + 1) }}
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div class="detail-layout">
+    <!-- Left Column -->
+    <div>
+      <div class="card mb-24">
+        <div class="flex-between mb-16">
+          <div>
+            <h2 class="section-title" style="margin-bottom:4px;">{{ listing.loaiPhong }} · Chủ nhà {{ listing.tenChuNha }}</h2>
+            <p class="text-sm text-muted">
+              Tối đa {{ listing.sucChuaToiDa }} khách · {{ listing.soPhongNgu }} phòng ngủ · {{ listing.soGiuong }} giường
+            </p>
+          </div>
+          <span class="badge badge--teal">{{ listing.khuVuc }}</span>
+        </div>
+        <p>{{ listing.moTa }}</p>
+      </div>
+
+      <!-- Amenities -->
+      <div class="card mb-24">
+        <h2 class="section-title">Tiện ích nổi bật</h2>
+        <div class="chips">
+          {% for ti in listing.tienIch %}
+            <span class="badge badge--gray" style="padding:7px 14px; font-weight:500;">✓ {{ ti }}</span>
+          {% endfor %}
+        </div>
+      </div>
+
+      <!-- Cancellation policy -->
+      <div class="card card--soft mb-24">
+        <h2 class="section-title">Chính sách hủy phòng</h2>
+        <p class="text-sm">{{ listing.chinhSachHuy }}</p>
+      </div>
+
+      <!-- Reviews -->
+      <div class="card">
+        <h2 class="section-title">Đánh giá từ khách đã lưu trú ({{ reviews|length }})</h2>
+        {% if reviews %}
+          <div style="display:flex; flex-direction:column; gap:16px;">
+            {% for rv in reviews %}
+              <div style="padding-bottom:14px; border-bottom:1px solid var(--border);">
+                <div class="flex-between mb-8">
+                  <div>
+                    <span class="fw-700">{{ rv.tenKhachThue }}</span>
+                    <span class="badge badge--green" style="margin-left:6px; font-size:11px;">Đã lưu trú</span>
+                  </div>
+                  <span class="text-xs text-muted">{{ rv.ngayDanhGia }}</span>
+                </div>
+                <div class="text-primary fw-700 text-sm mb-8">{{ "★" * rv.soSao }}{{ "☆" * (5 - rv.soSao) }}</div>
+                <p class="text-sm">{{ rv.nhanXet }}</p>
+              </div>
+            {% endfor %}
+          </div>
+        {% else %}
+          <p class="text-sm text-muted">Chưa có đánh giá nào cho homestay này.</p>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- Right Booking Box -->
+    <div class="sticky-box">
+      <div class="card" style="box-shadow: var(--shadow-md);">
+        <div class="flex-between mb-16">
+          <div>
+            <span style="font-size:22px; font-weight:800; color:var(--primary);">{{ listing.giaPhongDem|vnd }}</span>
+            <span class="text-sm text-muted"> / đêm</span>
+          </div>
+          <span class="text-sm fw-700 text-primary">★ {{ "%.1f"|format(listing.diemDanhGiaTB) }}</span>
+        </div>
+
+        <form method="get" action="/book/{{ listing.maPhong }}" id="bookingCalcForm">
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">Nhận phòng</label>
+              <input type="date" name="checkin" id="calcCheckin" class="form-control" value="2026-12-26" required>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Trả phòng</label>
+              <input type="date" name="checkout" id="calcCheckout" class="form-control" value="2026-12-28" required>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Số lượng khách (tối đa {{ listing.sucChuaToiDa }})</label>
+            <select name="guests" class="form-control">
+              {% for g in range(1, listing.sucChuaToiDa + 1) %}
+                <option value="{{ g }}" {{ 'selected' if g == 2 else '' }}>{{ g }} khách</option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div class="card card--soft mb-16" style="padding:14px;">
+            <div class="summary-row">
+              <span id="calcLabel">{{ listing.giaPhongDem|vnd }} × 2 đêm</span>
+              <span id="calcSubtotal">{{ (listing.giaPhongDem * 2)|vnd }}</span>
+            </div>
+            <div class="summary-row summary-row--total">
+              <span>Tổng thanh toán</span>
+              <span id="calcTotal">{{ (listing.giaPhongDem * 2)|vnd }}</span>
+            </div>
+          </div>
+
+          <button type="submit" class="btn btn--primary btn--block btn--lg">Đặt phòng ngay</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const unitPrice = {{ listing.giaPhongDem }};
+  const ci = document.getElementById("calcCheckin");
+  const co = document.getElementById("calcCheckout");
+  const fmt = (n) => n.toLocaleString("vi-VN") + "đ";
+  function recalc() {
+    const d1 = new Date(ci.value);
+    const d2 = new Date(co.value);
+    const nights = Math.max(1, Math.round((d2 - d1) / (1000 * 60 * 60 * 24)) || 1);
+    const total = unitPrice * nights;
+    document.getElementById("calcLabel").textContent = fmt(unitPrice) + " × " + nights + " đêm";
+    document.getElementById("calcSubtotal").textContent = fmt(total);
+    document.getElementById("calcTotal").textContent = fmt(total);
+  }
+  ci.addEventListener("change", recalc);
+  co.addEventListener("change", recalc);
+</script>
+{% endblock %}

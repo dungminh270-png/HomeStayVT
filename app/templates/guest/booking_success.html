@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="container">
+  <div class="auth-wrap auth-wrap--wide">
+    <div class="auth-card" style="text-align:center;">
+      <div class="success-icon">✓</div>
+      <h1 class="page-title" style="font-size:22px;">Thanh toán & Gửi yêu cầu đặt phòng thành công!</h1>
+      <p class="page-subtitle mt-8 mb-24">
+        Phiếu đặt phòng <strong>{{ booking.maDatPhong }}</strong> đã được gửi đến chủ nhà <strong>{{ booking.tenChuNha }}</strong> để xác nhận.
+      </p>
+
+      <div class="card card--soft mb-24" style="text-align:left;">
+        <div class="summary-row">
+          <span class="text-muted">Mã phiếu đặt phòng</span>
+          <span class="fw-700">{{ booking.maDatPhong }}</span>
+        </div>
+        <div class="summary-row">
+          <span class="text-muted">Homestay</span>
+          <span class="fw-600">{{ booking.tenHomestay }} ({{ booking.khuVuc }})</span>
+        </div>
+        <div class="summary-row">
+          <span class="text-muted">Thời gian lưu trú</span>
+          <span>{{ booking.ngayNhanPhong }} → {{ booking.ngayTraPhong }} ({{ booking.soDemLuuTru }} đêm)</span>
+        </div>
+        <div class="summary-row">
+          <span class="text-muted">Phương thức thanh toán</span>
+          <span>{{ method }}</span>
+        </div>
+        <div class="summary-row">
+          <span class="text-muted">Trạng thái hiện tại</span>
+          <span class="badge badge--amber">{{ booking.trangThaiPhieu }}</span>
+        </div>
+        <div class="summary-row summary-row--total">
+          <span>Số tiền đã thanh toán</span>
+          <span>{{ booking.tongTien|vnd }}</span>
+        </div>
+      </div>
+
+      <div class="flex gap-12" style="justify-content:center;">
+        <a href="/trips" class="btn btn--primary">Xem Chuyến đi của tôi</a>
+        <a href="/" class="btn btn--outline">Tiếp tục khám phá</a>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

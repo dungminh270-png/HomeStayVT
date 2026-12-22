@@ -1,0 +1,200 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="container">
+  <div class="page-header">
+    <h1 class="page-title">Chuyến đi của tôi</h1>
+    <a href="/" class="btn btn--primary">Đặt thêm homestay</a>
+  </div>
+
+  <!-- Tabs: M07, M07b, M07c -->
+  <div class="tabs">
+    <a href="/trips?tab=upcoming" class="tab {{ 'active' if tab == 'upcoming' else '' }}">
+      Sắp tới ({{ counts.upcoming }})
+    </a>
+    <a href="/trips?tab=completed" class="tab {{ 'active' if tab == 'completed' else '' }}">
+      Đã hoàn tất ({{ counts.completed }})
+    </a>
+    <a href="/trips?tab=cancelled" class="tab {{ 'active' if tab == 'cancelled' else '' }}">
+      Đã hủy ({{ counts.cancelled }})
+    </a>
+  </div>
+
+  {% if bookings %}
+    <div style="display:flex; flex-direction:column; gap:16px;">
+      {% for b in bookings %}
+        <div class="card flex-between" style="flex-wrap:wrap; gap:16px;">
+          <div class="flex gap-16" style="align-items:center;">
+            <div class="img-placeholder" style="width:116px; height:84px; flex-shrink:0;">{{ b.khuVuc }}</div>
+            <div>
+              <div class="flex-center gap-8 mb-8">
+                <span class="fw-700" style="font-size:16px;">{{ b.tenHomestay }}</span>
+                {% if b.trangThaiPhieu == "Đã xác nhận" or b.trangThaiPhieu == "Hoàn tất" %}
+                  <span class="badge badge--green">{{ b.trangThaiPhieu }}</span>
+                {% elif b.trangThaiPhieu == "Chờ chủ nhà duyệt" or b.trangThaiPhieu == "Chờ thanh toán" %}
+                  <span class="badge badge--amber">{{ b.trangThaiPhieu }}</span>
+                {% elif b.trangThaiPhieu == "Tranh chấp" %}
+                  <span class="badge badge--red">{{ b.trangThaiPhieu }}</span>
+                {% else %}
+                  <span class="badge badge--gray">{{ b.trangThaiPhieu }}</span>
+                {% endif %}
+              </div>
+              <div class="text-sm text-muted">
+                Mã phiếu: <strong>{{ b.maDatPhong }}</strong> · {{ b.ngayNhanPhong }} → {{ b.ngayTraPhong }} ({{ b.soDemLuuTru }} đêm, {{ b.soLuongKhach }} khách)
+              </div>
+              <div class="text-sm mt-8">
+                Tổng tiền đã thanh toán: <strong class="text-primary">{{ b.tongTien|vnd }}</strong>
+              </div>
+              {% if b.lyDoTuChoiHuy %}
+                <div class="text-xs text-muted mt-8">Ghi chú: {{ b.lyDoTuChoiHuy }}</div>
+              {% endif %}
+            </div>
+          </div>
+
+          <div class="flex gap-8" style="flex-wrap:wrap;">
+            {% if tab == "upcoming" %}
+              <a href="/homestays/{{ b.maPhong }}" class="btn btn--outline btn--sm">Xem phòng</a>
+              <button type="button"
+                      class="btn btn--danger btn--sm"
+                      data-modal-open="modalCancel"
+                      data-booking-id="{{ b.maDatPhong }}"
+                      data-homestay-name="{{ b.tenHomestay }}"
+                      data-amount="{{ b.tongTien|vnd }}">
+                Hủy đặt phòng
+              </button>
+            {% elif tab == "completed" %}
+              {% if not b.daDanhGia %}
+                <button type="button"
+                        class="btn btn--primary btn--sm"
+                        data-modal-open="modalReview"
+                        data-booking-id="{{ b.maDatPhong }}"
+                        data-homestay-name="{{ b.tenHomestay }}">
+                  Viết đánh giá
+                </button>
+              {% else %}
+                <span class="badge badge--teal">Đã đánh giá ✓</span>
+              {% endif %}
+              {% if b.trangThaiPhieu != "Tranh chấp" %}
+                <button type="button"
+                        class="btn btn--outline btn--sm"
+                        data-modal-open="modalDispute"
+                        data-booking-id="{{ b.maDatPhong }}"
+                        data-homestay-name="{{ b.tenHomestay }}">
+                  Gửi khiếu nại
+                </button>
+              {% endif %}
+            {% else %}
+              <a href="/homestays/{{ b.maPhong }}" class="btn btn--primary btn--sm">Đặt lại</a>
+            {% endif %}
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="card card--soft" style="text-align:center; padding:44px;">
+      <p class="text-muted mb-16">Bạn chưa có chuyến đi nào trong mục này.</p>
+      <a href="/" class="btn btn--primary btn--sm">Khám phá homestay ngay</a>
+    </div>
+  {% endif %}
+</div>
+
+<!-- Modal M17a: Hủy đặt phòng -->
+<div class="modal-backdrop" id="modalCancel">
+  <div class="modal-dialog">
+    <div class="modal-header">
+      <h3 class="modal-title">Hủy đặt phòng</h3>
+      <button type="button" class="modal-close" data-modal-close>×</button>
+    </div>
+    <form method="post" action="/trips/cancel">
+      <div class="modal-body">
+        <input type="hidden" name="ma_dat_phong" data-bind-booking-id>
+        <p class="text-sm mb-16">
+          Bạn đang yêu cầu hủy phiếu <strong data-bind-booking-id></strong> tại <strong data-bind-homestay></strong>.
+        </p>
+        <div class="alert alert--info">
+          Số tiền đã thanh toán: <strong data-bind-amount></strong>. Số tiền hoàn lại sẽ áp dụng theo chính sách hủy phòng.
+        </div>
+        <div class="form-group" style="margin-bottom:0;">
+          <label class="form-label">Lý do hủy phòng *</label>
+          <textarea name="ly_do" class="form-control" placeholder="Nhập lý do hủy chuyến đi..." required></textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn--outline" data-modal-close>Đóng</button>
+        <button type="submit" class="btn btn--danger">Xác nhận hủy phòng</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Modal M17b: Viết đánh giá -->
+<div class="modal-backdrop" id="modalReview">
+  <div class="modal-dialog">
+    <div class="modal-header">
+      <h3 class="modal-title">Viết đánh giá lưu trú</h3>
+      <button type="button" class="modal-close" data-modal-close>×</button>
+    </div>
+    <form method="post" action="/trips/review">
+      <div class="modal-body">
+        <input type="hidden" name="ma_dat_phong" data-bind-booking-id>
+        <input type="hidden" name="so_sao" id="reviewStarsInput" value="5">
+        <p class="text-sm mb-16">
+          Đánh giá trải nghiệm của bạn tại <strong data-bind-homestay></strong> (phiếu <strong data-bind-booking-id></strong>).
+        </p>
+        <div class="form-group">
+          <label class="form-label">Số sao đánh giá</label>
+          <div class="star-picker" data-target="reviewStarsInput">
+            <span>★</span><span>★</span><span>★</span><span>★</span><span>★</span>
+          </div>
+        </div>
+        <div class="form-group" style="margin-bottom:0;">
+          <label class="form-label">Nhận xét chi tiết *</label>
+          <textarea name="nhan_xet" class="form-control" placeholder="Chia sẻ về không gian, vệ sinh, thái độ chủ nhà..." required></textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn--outline" data-modal-close>Hủy</button>
+        <button type="submit" class="btn btn--primary">Gửi đánh giá</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Modal M17c: Gửi khiếu nại -->
+<div class="modal-backdrop" id="modalDispute">
+  <div class="modal-dialog">
+    <div class="modal-header">
+      <h3 class="modal-title">Gửi khiếu nại / Tranh chấp</h3>
+      <button type="button" class="modal-close" data-modal-close>×</button>
+    </div>
+    <form method="post" action="/trips/dispute">
+      <div class="modal-body">
+        <input type="hidden" name="ma_dat_phong" data-bind-booking-id>
+        <p class="text-sm mb-16">
+          Gửi khiếu nại cho phiếu <strong data-bind-booking-id></strong> — <strong data-bind-homestay></strong>. Tiền thanh toán sẽ được tạm giữ cho đến khi Quản trị viên xử lý.
+        </p>
+        <div class="form-group">
+          <label class="form-label">Loại khiếu nại *</label>
+          <select name="loai_khieu_nai" class="form-control">
+            <option>Phòng sai mô tả</option>
+            <option>Vệ sinh kém / Tiện ích hỏng</option>
+            <option>Chủ nhà không bàn giao phòng</option>
+            <option>Vấn đề khác</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Nội dung chi tiết *</label>
+          <textarea name="noi_dung" class="form-control" placeholder="Mô tả sự việc cụ thể..." required></textarea>
+        </div>
+        <div class="form-group" style="margin-bottom:0;">
+          <label class="form-label">Ảnh / video bằng chứng</label>
+          <input type="file" class="form-control" multiple accept="image/*,video/*">
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn--outline" data-modal-close>Hủy</button>
+        <button type="submit" class="btn btn--primary">Gửi khiếu nại</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
