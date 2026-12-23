@@ -15,6 +15,14 @@ def find_by_phone(phone: str) -> dict | None:
     return fetch_one("SELECT * FROM NGUOIDUNG WHERE soDienThoai = ?", (phone,))
 
 
+def find_guest_by_cccd(so_cccd: str) -> dict | None:
+    return fetch_one("SELECT * FROM KHACHTHUE WHERE soCCCD = ?", (so_cccd,))
+
+
+def find_host_by_cccd(so_cccd: str) -> dict | None:
+    return fetch_one("SELECT * FROM CHUNHA WHERE soCCCD = ?", (so_cccd,))
+
+
 def get_users_filtered(vai_tro: str = "", trang_thai: str = "", q: str = "") -> list[dict]:
     sql = "SELECT * FROM NGUOIDUNG WHERE 1=1"
     params = []
@@ -61,6 +69,39 @@ def create_chu_nha(ma, so_cccd, ngan_hang=None, so_tk=None):
            VALUES (?, ?, ?, ?, N'Chờ xác minh')""",
         (ma, so_cccd, ngan_hang, so_tk),
     )
+
+
+def create_guest_account(ma, ho_ten, email, sdt, mat_khau_hash, so_cccd=None):
+    """Tạo NGUOIDUNG và KHACHTHUE trong cùng 1 transaction (rollback cả 2 nếu lỗi)."""
+    with get_db() as conn:
+        cur = conn.cursor()
+        cur.execute(
+            """INSERT INTO NGUOIDUNG
+               (maNguoiDung, hoTen, email, soDienThoai, matKhau, vaiTro, trangThaiTK)
+               VALUES (?, ?, ?, ?, ?, N'Khách thuê', N'Hoạt động')""",
+            (ma, ho_ten, email, sdt, mat_khau_hash),
+        )
+        cur.execute(
+            "INSERT INTO KHACHTHUE (maNguoiDung, soCCCD) VALUES (?, ?)",
+            (ma, so_cccd),
+        )
+
+
+def create_host_account(ma, ho_ten, email, sdt, mat_khau_hash, so_cccd, ngan_hang=None, so_tk=None):
+    """Tạo NGUOIDUNG và CHUNHA trong cùng 1 transaction (rollback cả 2 nếu lỗi)."""
+    with get_db() as conn:
+        cur = conn.cursor()
+        cur.execute(
+            """INSERT INTO NGUOIDUNG
+               (maNguoiDung, hoTen, email, soDienThoai, matKhau, vaiTro, trangThaiTK)
+               VALUES (?, ?, ?, ?, ?, N'Chủ nhà', N'Chờ xác minh')""",
+            (ma, ho_ten, email, sdt, mat_khau_hash),
+        )
+        cur.execute(
+            """INSERT INTO CHUNHA (maNguoiDung, soCCCD, nganHang, soTaiKhoan, trangThaiXacMinh)
+               VALUES (?, ?, ?, ?, N'Chờ xác minh')""",
+            (ma, so_cccd, ngan_hang, so_tk),
+        )
 
 
 def update_status(ma, trang_thai):
