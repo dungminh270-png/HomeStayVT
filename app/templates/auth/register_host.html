@@ -8,6 +8,16 @@
         Cung cấp thông tin CCCD và tài khoản ngân hàng để xác minh hồ sơ chủ nhà.
       </p>
 
+      {% if error %}
+        <div class="alert alert--danger">{{ error }}</div>
+      {% endif %}
+
+      {% if current_user and current_user.vaiTro == "Khách thuê" %}
+        <div class="alert" style="background:#FFF8E6; color:#92400E; border:1px solid #FDE68A; margin-bottom:16px;">
+          Bạn đang đăng nhập tài khoản Khách thuê (<strong>{{ current_user.email }}</strong>). Vì mỗi tài khoản chỉ gắn 1 vai trò, vui lòng nhập <strong>Email</strong> và <strong>Số điện thoại mới</strong> để gửi hồ sơ đăng ký Chủ nhà.
+        </div>
+      {% endif %}
+
       <form method="post" action="/register/host">
         <div class="form-row">
           <div class="form-group">
