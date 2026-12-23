@@ -6,6 +6,10 @@
       <h1 class="page-title" style="font-size:22px;">Đăng ký tài khoản Khách thuê</h1>
       <p class="page-subtitle mb-24">Tạo tài khoản miễn phí để đặt homestay và quản lý chuyến đi.</p>
 
+      {% if error %}
+        <div class="alert alert--danger">{{ error }}</div>
+      {% endif %}
+
       <form method="post" action="/register">
         <div class="form-group">
           <label class="form-label">Họ và tên *</label>
