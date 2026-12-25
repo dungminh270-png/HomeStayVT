@@ -1,14 +1,10 @@
 ﻿USE HomestayVT;
 GO
 
--- Xóa dữ liệu cũ theo thứ tự ngược khóa ngoại (tránh lỗi trùng PK khi chạy lại)
-
-GO
-
 -- ============================================================
 -- NGUOIDUNG + vai trò con
 -- ============================================================
-DECLARE @hash VARCHAR(255) = '$2b$12$heHD3YHNbuBHCO9WFJvcxOVD8LJ6JklrL.B.4tDVP4CpmxsCMEyD.';
+DECLARE @hash VARCHAR(255) = '$2b$12$JoG3Zxb2ql8GhJJCQp.7Nuhiwn7dByRLDiRRvEDZZzdgoTxiXkv1C';
 
 INSERT INTO NGUOIDUNG (maNguoiDung, hoTen, email, soDienThoai, matKhau, vaiTro, trangThaiTK, ngayTao) VALUES
 ('ND001', N'Mỹ Thuận',    'thuannguyen@email.com',   '0901234567', @hash, N'Khách thuê',      N'Hoạt động',     '2026-08-12'),
@@ -53,7 +49,7 @@ INSERT INTO TIENICH (maTienIch, tenTienIch) VALUES
 GO
 
 -- ============================================================
--- BAIDANGPHONG — Đã thêm cột lyDoTuChoi trực tiếp vào INSERT
+-- BAIDANGPHONG
 -- ============================================================
 INSERT INTO BAIDANGPHONG (
     maPhong, maChuNha, maNguoiDuyet, tenHomestay, loaiPhong, khuVuc, diaChi, moTa,
@@ -161,26 +157,29 @@ BEGIN
   DECLARE @dow INT = DATEPART(WEEKDAY, @d);
   DECLARE @day INT = DAY(@d);
 
+  -- P001: DP0112 checkin 26, checkout 28 → đêm 26,27 Kín
   DECLARE @p1 DECIMAL(18,2) = CASE WHEN @dow IN (1,7) THEN 2472500 ELSE 2150000 END;
   DECLARE @s1 NVARCHAR(20) = CASE
     WHEN @day IN (5,6,12,13,24,25) THEN N'Kín'
-    WHEN @day IN (26,27,29,30) THEN N'Chờ'
+    WHEN @day IN (26,27) THEN N'Chờ'
     WHEN @day IN (15,16) THEN N'Khóa'
     ELSE N'Trống' END;
   INSERT INTO LICHPHONG (maPhong, ngay, trangThaiLich, giaTheoNgay) VALUES ('P001', @d, @s1, @p1);
 
+  -- P002: DP0115 checkin 29, checkout 31 → đêm 29,30 Kín
   DECLARE @p2 DECIMAL(18,2) = CASE WHEN @dow IN (1,7) THEN 977500 ELSE 850000 END;
   DECLARE @s2 NVARCHAR(20) = CASE
     WHEN @day IN (5,6,12,13,24,25) THEN N'Kín'
-    WHEN @day IN (26,27,29,30) THEN N'Chờ'
+    WHEN @day IN (29,30) THEN N'Chờ'
     WHEN @day IN (15,16) THEN N'Khóa'
     ELSE N'Trống' END;
   INSERT INTO LICHPHONG (maPhong, ngay, trangThaiLich, giaTheoNgay) VALUES ('P002', @d, @s2, @p2);
 
+  -- P005: DP0108 checkin 24, checkout 25 → đêm 24 Kín
   DECLARE @p5 DECIMAL(18,2) = CASE WHEN @dow IN (1,7) THEN 782000 ELSE 680000 END;
   DECLARE @s5 NVARCHAR(20) = CASE
-    WHEN @day IN (5,6,12,13,24,25) THEN N'Kín'
-    WHEN @day IN (26,27,29,30) THEN N'Chờ'
+    WHEN @day IN (5,6,12,13) THEN N'Kín'
+    WHEN @day = 24 THEN N'Kín'
     WHEN @day IN (15,16) THEN N'Khóa'
     ELSE N'Trống' END;
   INSERT INTO LICHPHONG (maPhong, ngay, trangThaiLich, giaTheoNgay) VALUES ('P005', @d, @s5, @p5);
@@ -189,28 +188,49 @@ BEGIN
 END
 GO
 
+-- LICHPHONG cho DP0118 (P003, 15-16/01/2027 = Chờ thanh toán)
+INSERT INTO LICHPHONG (maPhong, ngay, trangThaiLich, giaTheoNgay) VALUES
+('P003', '2027-01-15', N'Chờ', 720000),
+('P003', '2027-01-16', N'Chờ', 720000);
+GO
+
 -- ============================================================
 -- PHIEUDATPHONG
 -- ============================================================
-INSERT INTO PHIEUDATPHONG (maDatPhong, maKhachThue, maPhong, ngayLap, ngayNhanPhong, gioNhanPhong, ngayTraPhong, soDemLuuTru, soLuongKhach, tongTien, hoaHongNenTang, soTienThucNhan, trangThaiPhieu, yeuCauDacBiet, hanDuyetPhieu) VALUES
+
+-- Phiếu đã thanh toán, chờ chủ nhà duyệt (hanDuyetPhieu năm 2027 để không bị expired)
+INSERT INTO PHIEUDATPHONG (maDatPhong, maKhachThue, maPhong, ngayLap, ngayNhanPhong, gioNhanPhong, ngayTraPhong, soDemLuuTru, soLuongKhach, tongTien, hoaHongNenTang, soTienThucNhan, trangThaiPhieu, yeuCauDacBiet, hanThanhToan, hanDuyetPhieu) VALUES
 ('DP0112','ND001','P001','2026-12-20T09:15:00','2026-12-26','14:00','2026-12-28',2,4,4300000,430000,3870000,
- N'Chờ chủ nhà duyệt', N'Gia đình có trẻ nhỏ, xin chuẩn bị thêm 1 bộ khăn tắm.','2026-12-21T09:15:00'),
+ N'Chờ chủ nhà duyệt', N'Gia đình có trẻ nhỏ, xin chuẩn bị thêm 1 bộ khăn tắm.',
+ NULL, '2027-12-21T09:16:00'),
 
 ('DP0115','ND004','P002','2026-12-21T14:30:00','2026-12-29','15:00','2026-12-31',2,3,1700000,170000,1530000,
- N'Chờ chủ nhà duyệt', N'Check-in muộn khoảng 17h.','2026-12-22T14:30:00'),
-
-('DP0108','ND001','P005','2026-12-15T10:00:00','2026-12-24','14:00','2026-12-25',1,2,680000,68000,612000,
- N'Đã xác nhận', NULL, NULL);
+ N'Chờ chủ nhà duyệt', N'Check-in muộn khoảng 17h.',
+ NULL, '2027-12-22T14:31:00');
 GO
 
+-- Phiếu đã xác nhận
+INSERT INTO PHIEUDATPHONG (maDatPhong, maKhachThue, maPhong, ngayLap, ngayNhanPhong, gioNhanPhong, ngayTraPhong, soDemLuuTru, soLuongKhach, tongTien, hoaHongNenTang, soTienThucNhan, trangThaiPhieu) VALUES
+('DP0108','ND001','P005','2026-12-15T10:00:00','2026-12-24','14:00','2026-12-25',1,2,680000,68000,612000,
+ N'Đã xác nhận');
+GO
+
+-- Phiếu hoàn tất
 INSERT INTO PHIEUDATPHONG (maDatPhong, maKhachThue, maPhong, ngayLap, ngayNhanPhong, gioNhanPhong, ngayTraPhong, soDemLuuTru, soLuongKhach, tongTien, hoaHongNenTang, soTienThucNhan, trangThaiPhieu) VALUES
 ('DP0096','ND001','P001','2026-11-01T08:20:00','2026-11-06','14:00','2026-11-08',2,5,4300000,430000,3870000, N'Hoàn tất'),
 ('DP0089','ND001','P003','2026-10-10T16:40:00','2026-10-18','14:00','2026-10-20',2,2,1440000,144000,1296000, N'Hoàn tất');
 GO
 
+-- Phiếu đã hủy (cần cho biên bản BB0072 và hóa đơn HD0072)
 INSERT INTO PHIEUDATPHONG (maDatPhong, maKhachThue, maPhong, ngayLap, ngayNhanPhong, gioNhanPhong, ngayTraPhong, soDemLuuTru, soLuongKhach, tongTien, hoaHongNenTang, soTienThucNhan, trangThaiPhieu, lyDoTuChoiHuy) VALUES
 ('DP0072','ND001','P002','2026-09-02T11:00:00','2026-09-12','14:00','2026-09-14',2,3,1700000,0,0,
  N'Đã hủy', N'Thay đổi lịch trình công tác (hủy trước 5 ngày — hoàn 100%).');
+GO
+
+-- Phiếu chờ thanh toán (demo luồng mới, hanThanhToan xa để không bị auto-hủy)
+INSERT INTO PHIEUDATPHONG (maDatPhong, maKhachThue, maPhong, ngayLap, ngayNhanPhong, gioNhanPhong, ngayTraPhong, soDemLuuTru, soLuongKhach, tongTien, hoaHongNenTang, soTienThucNhan, trangThaiPhieu, hanThanhToan) VALUES
+('DP0118','ND005','P003','2027-01-05T10:00:00','2027-01-15','14:00','2027-01-17',2,2,1440000,144000,1296000,
+ N'Chờ thanh toán', '2027-12-31T23:59:00');
 GO
 
 -- ============================================================
@@ -256,5 +276,5 @@ INSERT INTO BIENBANHOANTIEN (soBienBan, maKhieuNai, soHoaDon, maNguoiLap, ngayLa
  N'Hoàn qua phương thức thanh toán gốc');
 GO
 
-PRINT N'=== SEED HOÀN TẤT — Vũng Tàu Homestay ===';
+PRINT N'=== SEED HOÀN TẤT — Homestay VT ===';
 GO

@@ -1,0 +1,222 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="container">
+  <div class="mb-16 text-sm text-muted">
+    <a href="/trips" class="text-primary">← Chuyến đi của tôi</a>
+  </div>
+
+  <h1 class="page-title mb-24">Thanh toán đặt phòng</h1>
+
+  {% if expired %}
+    <div class="auth-wrap">
+      <div class="auth-card" style="text-align:center;">
+        <div style="font-size:48px; margin-bottom:16px;">⏰</div>
+        <h2 style="font-size:20px; margin-bottom:8px;">Phiếu đã quá hạn thanh toán</h2>
+        <p class="text-sm text-muted mb-24">
+          Phiếu <strong>{{ booking.maDatPhong }}</strong> đã hết thời gian thanh toán và bị hủy tự động.
+          Lịch phòng đã được mở lại.
+        </p>
+        <div class="flex gap-12" style="justify-content:center;">
+          <a href="/homestays/{{ booking.maPhong }}" class="btn btn--primary">Đặt lại</a>
+          <a href="/trips" class="btn btn--outline">Chuyến đi của tôi</a>
+        </div>
+      </div>
+    </div>
+  {% else %}
+    <div class="detail-layout">
+      <!-- Left: Payment methods -->
+      <div>
+        <!-- Booking summary -->
+        <div class="card mb-16">
+          <div class="flex-between mb-8">
+            <div>
+              <span class="fw-700">{{ booking.maDatPhong }}</span> · {{ booking.tenHomestay }}
+            </div>
+            <span class="badge badge--amber">Chờ thanh toán</span>
+          </div>
+          <div class="text-sm text-muted">
+            {{ booking.ngayNhanPhong }} → {{ booking.ngayTraPhong }} ({{ booking.soDemLuuTru }} đêm, {{ booking.soLuongKhach }} khách)
+          </div>
+        </div>
+
+        <!-- Countdown -->
+        <div class="card card--soft mb-16" style="text-align:center; padding:16px;">
+          <div class="text-sm text-muted mb-4">Thời gian còn lại để thanh toán</div>
+          <div id="countdown" style="font-size:32px; font-weight:800; color:var(--primary);">
+            --:--
+          </div>
+          <div class="text-xs text-muted mt-4">Phiếu sẽ tự động hủy khi hết thời gian</div>
+        </div>
+
+        <!-- Payment method selection -->
+        <form method="post" action="/trips/{{ booking.maDatPhong }}/payment" id="paymentForm">
+          <div class="card mb-16">
+            <h2 class="section-title">Chọn phương thức thanh toán</h2>
+
+            <div style="display:flex; flex-direction:column; gap:10px;">
+              <label class="card card--soft flex-center gap-12" style="padding:14px; cursor:pointer;">
+                <input type="radio" name="phuong_thuc" value="Chuyển khoản ngân hàng" checked
+                       onchange="showPaymentPanel('bank')">
+                <span class="fw-600">Chuyển khoản ngân hàng</span>
+              </label>
+              <label class="card card--soft flex-center gap-12" style="padding:14px; cursor:pointer;">
+                <input type="radio" name="phuong_thuc" value="Ví điện tử MoMo"
+                       onchange="showPaymentPanel('momo')">
+                <span class="fw-600">Ví điện tử MoMo</span>
+              </label>
+              <label class="card card--soft flex-center gap-12" style="padding:14px; cursor:pointer;">
+                <input type="radio" name="phuong_thuc" value="Thẻ tín dụng / ghi nợ"
+                       onchange="showPaymentPanel('card')">
+                <span class="fw-600">Thẻ tín dụng / ghi nợ</span>
+              </label>
+            </div>
+          </div>
+
+          <!-- Bank transfer panel -->
+          <div class="card mb-16 payment-panel" id="panelBank">
+            <h3 class="fw-700 mb-12">Thông tin chuyển khoản</h3>
+            <div class="flex gap-16" style="align-items:flex-start;">
+              <div class="img-placeholder" style="width:140px; height:140px; flex-shrink:0; display:flex; align-items:center; justify-content:center; font-size:12px; border:2px solid var(--border);">
+                QR Ngân hàng
+              </div>
+              <div style="flex:1;">
+                <div class="summary-row"><span class="text-muted">Ngân hàng</span><span class="fw-600">{{ bank_info.ten_ngan_hang }}</span></div>
+                <div class="summary-row"><span class="text-muted">Số tài khoản</span><span class="fw-700" style="font-size:16px; letter-spacing:1px;">{{ bank_info.so_tai_khoan }}</span></div>
+                <div class="summary-row"><span class="text-muted">Chủ tài khoản</span><span class="fw-600">{{ bank_info.chu_tai_khoan }}</span></div>
+                <div class="summary-row"><span class="text-muted">Số tiền</span><span class="fw-700 text-primary">{{ booking.tongTien|vnd }}</span></div>
+                <div class="summary-row"><span class="text-muted">Nội dung CK</span><span class="fw-700">{{ booking.maDatPhong }}</span></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- MoMo panel -->
+          <div class="card mb-16 payment-panel" id="panelMomo" style="display:none;">
+            <h3 class="fw-700 mb-12">Thanh toán qua MoMo</h3>
+            <div class="flex gap-16" style="align-items:flex-start;">
+              <div class="img-placeholder" style="width:140px; height:140px; flex-shrink:0; display:flex; align-items:center; justify-content:center; font-size:12px; border:2px solid #A50064; color:#A50064;">
+                QR MoMo
+              </div>
+              <div style="flex:1;">
+                <div class="summary-row"><span class="text-muted">Số điện thoại</span><span class="fw-600">{{ momo_info.so_dien_thoai }}</span></div>
+                <div class="summary-row"><span class="text-muted">Tên tài khoản</span><span class="fw-600">{{ momo_info.ten_tai_khoan }}</span></div>
+                <div class="summary-row"><span class="text-muted">Số tiền</span><span class="fw-700 text-primary">{{ booking.tongTien|vnd }}</span></div>
+                <div class="summary-row"><span class="text-muted">Nội dung</span><span class="fw-700">{{ booking.maDatPhong }}</span></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Card panel -->
+          <div class="card mb-16 payment-panel" id="panelCard" style="display:none;">
+            <h3 class="fw-700 mb-12">Thông tin thẻ</h3>
+            <div class="form-group">
+              <label class="form-label">Số thẻ *</label>
+              <input type="text" name="card_number" class="form-control" placeholder="4111 1111 1111 1111"
+                     maxlength="19" pattern="[\d\s]{13,19}" id="cardNumberInput">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Tên chủ thẻ *</label>
+              <input type="text" name="card_name" class="form-control" placeholder="NGUYEN VAN A" id="cardNameInput">
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label class="form-label">Ngày hết hạn *</label>
+                <input type="text" name="card_expiry" class="form-control" placeholder="MM/YY"
+                       maxlength="5" pattern="\d{2}/\d{2}" id="cardExpiryInput">
+              </div>
+              <div class="form-group">
+                <label class="form-label">CVV *</label>
+                <input type="password" name="card_cvv" class="form-control" placeholder="•••"
+                       maxlength="4" pattern="\d{3,4}" id="cardCvvInput">
+              </div>
+            </div>
+            <p class="text-xs text-muted">Thông tin thẻ chỉ dùng để xác thực giao dịch, không được lưu trữ.</p>
+          </div>
+
+          <button type="submit" class="btn btn--primary btn--block btn--lg" id="payBtn">
+            Thanh toán {{ booking.tongTien|vnd }}
+          </button>
+        </form>
+      </div>
+
+      <!-- Right: Price summary -->
+      <div class="sticky-box">
+        <div class="card">
+          <div class="fw-700 mb-8">{{ booking.tenHomestay }}</div>
+          <div class="text-xs text-muted mb-16">{{ booking.khuVuc }}</div>
+          <div class="summary-row">
+            <span>{{ booking.soDemLuuTru }} đêm</span>
+            <span>{{ booking.tongTien|vnd }}</span>
+          </div>
+          <div class="summary-row">
+            <span class="text-muted">Phí dịch vụ</span>
+            <span class="text-primary fw-600">Miễn phí</span>
+          </div>
+          <div class="summary-row summary-row--total">
+            <span>Tổng thanh toán</span>
+            <span>{{ booking.tongTien|vnd }}</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  // Countdown
+  (function() {
+    let seconds = {{ seconds_left }};
+    const el = document.getElementById('countdown');
+    const payBtn = document.getElementById('payBtn');
+    if (!el || seconds <= 0) return;
+
+    function tick() {
+      if (seconds <= 0) {
+        el.textContent = '00:00';
+        el.style.color = 'var(--status-red-text, #DC2626)';
+        if (payBtn) { payBtn.disabled = true; payBtn.textContent = 'Đã quá hạn'; }
+        setTimeout(function() { location.reload(); }, 2000);
+        return;
+      }
+      const m = Math.floor(seconds / 60);
+      const s = seconds % 60;
+      el.textContent = String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+      if (seconds <= 60) el.style.color = 'var(--status-red-text, #DC2626)';
+      seconds--;
+      setTimeout(tick, 1000);
+    }
+    tick();
+  })();
+
+  // Panel switching
+  function showPaymentPanel(type) {
+    document.querySelectorAll('.payment-panel').forEach(p => p.style.display = 'none');
+    const map = { bank: 'panelBank', momo: 'panelMomo', card: 'panelCard' };
+    const panel = document.getElementById(map[type]);
+    if (panel) panel.style.display = '';
+
+    // Card validation
+    const cardFields = document.querySelectorAll('#panelCard input');
+    cardFields.forEach(f => { f.required = (type === 'card'); });
+  }
+
+  // Card form: validate on submit, ensure card fields required only when card selected
+  const form = document.getElementById('paymentForm');
+  if (form) {
+    form.addEventListener('submit', function(e) {
+      const selected = form.querySelector('input[name="phuong_thuc"]:checked');
+      if (selected && selected.value === 'Thẻ tín dụng / ghi nợ') {
+        const num = document.getElementById('cardNumberInput');
+        const name = document.getElementById('cardNameInput');
+        const exp = document.getElementById('cardExpiryInput');
+        const cvv = document.getElementById('cardCvvInput');
+        if (!num.value || !name.value || !exp.value || !cvv.value) {
+          e.preventDefault();
+          alert('Vui lòng nhập đầy đủ thông tin thẻ.');
+        }
+      }
+    });
+  }
+</script>
+{% endblock %}

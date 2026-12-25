@@ -6,10 +6,11 @@
   </div>
 
   <div class="tabs">
-    <a href="/host/bookings?tab=pending" class="tab {{ 'active' if tab == 'pending' else '' }}">Chờ duyệt ({{ counts.pending }})</a>
-    <a href="/host/bookings?tab=approved" class="tab {{ 'active' if tab == 'approved' else '' }}">Đã xác nhận ({{ counts.approved }})</a>
-    <a href="/host/bookings?tab=rejected" class="tab {{ 'active' if tab == 'rejected' else '' }}">Đã từ chối / Hủy ({{ counts.rejected }})</a>
-  </div>
+  <a href="/host/bookings?tab=awaiting_payment" class="tab {{ 'active' if tab == 'awaiting_payment' else '' }}">Chờ thanh toán ({{ counts.awaiting_payment }})</a>
+  <a href="/host/bookings?tab=pending" class="tab {{ 'active' if tab == 'pending' else '' }}">Chờ duyệt ({{ counts.pending }})</a>
+  <a href="/host/bookings?tab=approved" class="tab {{ 'active' if tab == 'approved' else '' }}">Đã xác nhận ({{ counts.approved }})</a>
+  <a href="/host/bookings?tab=rejected" class="tab {{ 'active' if tab == 'rejected' else '' }}">Đã từ chối / Hủy ({{ counts.rejected }})</a>
+</div>
 
   {% if bookings %}
     <div class="split-layout">
@@ -67,7 +68,15 @@
             </div>
           </div>
 
-          {% if tab == "pending" %}
+          {% if tab == "awaiting_payment" %}
+            <div class="alert alert--warning">
+              <div class="fw-700 mb-4">Khách đã đặt · Chưa thanh toán</div>
+              <div class="text-sm">Khách có 20 phút để hoàn tất thanh toán. Nếu quá hạn, phiếu sẽ tự động hủy và lịch phòng được mở lại.</div>
+              {% if active_booking.hanThanhToan %}
+                <div class="text-sm mt-8">Hạn thanh toán: <strong>{{ active_booking.hanThanhToan }}</strong></div>
+              {% endif %}
+            </div>
+          {% elif tab == "pending" %}
             <form method="post" action="/host/bookings/{{ active_booking.maDatPhong }}/action">
               <div class="form-group">
                 <label class="form-label">Lý do từ chối <span class="text-muted">(bắt buộc nếu chọn Từ chối)</span></label>

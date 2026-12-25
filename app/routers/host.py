@@ -2,6 +2,7 @@
 
 import uuid
 from urllib.parse import quote
+from datetime import datetime, timedelta
 from fastapi import APIRouter, File, Form, Request, UploadFile
 from fastapi.responses import HTMLResponse, RedirectResponse
 from typing import List
@@ -211,40 +212,161 @@ def host_listing_status(request: Request, ma_phong: str, new_status: str = Form(
 # ---- Calendar ----
 
 @router.get("/calendar", response_class=HTMLResponse)
-def host_calendar(request: Request, ma_phong: str = ""):
+def host_calendar(request: Request, ma_phong: str = "",
+                  thang: int = 0, nam: int = 0):
     try:
         user = _host(request)
     except _LoginRequired:
         return login_redirect()
+
+    now = datetime.now()
+    if nam <= 0:
+        nam = now.year
+    if thang <= 0 or thang > 12:
+        thang = now.month
 
     my_listings = [l for l in listing_repo.get_by_owner(user["maNguoiDung"])
                    if l["trangThaiBaiDang"] == "Đã duyệt"]
     if not ma_phong and my_listings:
         ma_phong = my_listings[0]["maPhong"]
 
-    days = calendar_repo.get_month(ma_phong, 2026, 12) if ma_phong else []
     selected = listing_repo.get_by_id(ma_phong) if ma_phong else None
+
+    days = []
+    first_dow = 0
+    if ma_phong and selected:
+        import calendar as cal_mod
+        import datetime as dt_mod
+        default_price = float(selected["giaPhongDem"])
+
+        days_in_month = cal_mod.monthrange(nam, thang)[1]
+        date_from = f"{nam:04d}-{thang:02d}-01"
+        if thang == 12:
+            ensure_end = f"{nam + 1:04d}-01-01"
+        else:
+            ensure_end = f"{nam:04d}-{thang + 1:02d}-01"
+
+        calendar_repo.ensure_days_exist(ma_phong, date_from, ensure_end, default_price)
+        days = calendar_repo.get_month(ma_phong, nam, thang)
+
+        first_day = dt_mod.date(nam, thang, 1)
+        first_dow = first_day.weekday()
+
+    if thang == 1:
+        prev_thang, prev_nam = 12, nam - 1
+    else:
+        prev_thang, prev_nam = thang - 1, nam
+
+    if thang == 12:
+        next_thang, next_nam = 1, nam + 1
+    else:
+        next_thang, next_nam = thang + 1, nam
 
     return render(request, "host/calendar.html",
                   title="Quản lý lịch phòng", active_nav="host_calendar",
-                  listings=my_listings, selected_listing=selected, days=days)
+                  listings=my_listings, selected_listing=selected, days=days,
+                  thang=thang, nam=nam, first_dow=first_dow,
+                  prev_thang=prev_thang, prev_nam=prev_nam,
+                  next_thang=next_thang, next_nam=next_nam)
 
 
 @router.post("/calendar/update")
 def host_calendar_update(request: Request, ma_phong: str = Form(...),
                          ngay: str = Form(...), trang_thai: str = Form(...),
-                         gia_theo_ngay: int = Form(...)):
+                         gia_theo_ngay: int = Form(...),
+                         thang: int = Form(0), nam: int = Form(0)):
     try:
         _host(request)
     except _LoginRequired:
         return login_redirect()
 
     calendar_repo.update_day(ma_phong, ngay, trang_thai, gia_theo_ngay)
-    return RedirectResponse(
-        url=f"/host/calendar?ma_phong={ma_phong}&msg={quote('Đã cập nhật lịch ngày ' + ngay)}",
-        status_code=303)
 
+    params = f"ma_phong={ma_phong}&msg={quote('Đã cập nhật lịch ngày ' + ngay)}"
+    if thang > 0 and nam > 0:
+        params += f"&thang={thang}&nam={nam}"
+    return RedirectResponse(url=f"/host/calendar?{params}", status_code=303)
 
+def host_calendar_update_range(request: Request,
+                                ma_phong: str = Form(...),
+                                ngay_bat_dau: str = Form(...),
+                                ngay_ket_thuc: str = Form(...),
+                                hanh_dong: str = Form(...),
+                                gia_theo_ngay: int = Form(0),
+                                thang: int = Form(0), nam: int = Form(0)):
+    try:
+        _host(request)
+    except _LoginRequired:
+        return login_redirect()
+
+    from datetime import datetime as dt, timedelta
+
+    d = dt.strptime(ngay_bat_dau[:10], "%Y-%m-%d").date()
+    end = dt.strptime(ngay_ket_thuc[:10], "%Y-%m-%d").date()
+
+    if hanh_dong == "khoa":
+        # Chặn ngày: chỉ chặn ngày Trống, không ghi đè Kín/Chờ
+        while d <= end:
+            ds = d.strftime("%Y-%m-%d")
+            day_data = calendar_repo.get_day(ma_phong, ds)
+            if day_data and day_data["trangThaiLich"] == "Trống":
+                calendar_repo.update_day(ma_phong, ds, "Khóa", gia_theo_ngay if gia_theo_ngay > 0 else None)
+            d += timedelta(days=1)
+        msg = f"Đã chặn ngày {ngay_bat_dau} → {ngay_ket_thuc}"
+    else:
+        # Mở ngày: chỉ mở ngày Khóa, không ghi đè Kín/Chờ
+        while d <= end:
+            ds = d.strftime("%Y-%m-%d")
+            day_data = calendar_repo.get_day(ma_phong, ds)
+            if day_data and day_data["trangThaiLich"] == "Khóa":
+                calendar_repo.update_day(ma_phong, ds, "Trống", gia_theo_ngay if gia_theo_ngay > 0 else None)
+            d += timedelta(days=1)
+        msg = f"Đã mở ngày {ngay_bat_dau} → {ngay_ket_thuc}"
+
+    params = f"ma_phong={ma_phong}&msg={quote(msg)}"
+    if thang > 0 and nam > 0:
+        params += f"&thang={thang}&nam={nam}"
+    return RedirectResponse(url=f"/host/calendar?{params}", status_code=303)
+
+@router.post("/calendar/update-range")
+def host_calendar_update_range(request: Request,
+                                ma_phong: str = Form(...),
+                                ngay_bat_dau: str = Form(...),
+                                ngay_ket_thuc: str = Form(...),
+                                hanh_dong: str = Form(...),
+                                gia_theo_ngay: int = Form(0),
+                                thang: int = Form(0), nam: int = Form(0)):
+    try:
+        _host(request)
+    except _LoginRequired:
+        return login_redirect()
+
+    from datetime import datetime as dt, timedelta
+
+    d = dt.strptime(ngay_bat_dau[:10], "%Y-%m-%d").date()
+    end = dt.strptime(ngay_ket_thuc[:10], "%Y-%m-%d").date()
+
+    if hanh_dong == "khoa":
+        while d <= end:
+            ds = d.strftime("%Y-%m-%d")
+            day_data = calendar_repo.get_day(ma_phong, ds)
+            if day_data and day_data["trangThaiLich"] == "Trống":
+                calendar_repo.update_day(ma_phong, ds, "Khóa", gia_theo_ngay if gia_theo_ngay > 0 else None)
+            d += timedelta(days=1)
+        msg = f"Đã chặn ngày {ngay_bat_dau} → {ngay_ket_thuc}"
+    else:
+        while d <= end:
+            ds = d.strftime("%Y-%m-%d")
+            day_data = calendar_repo.get_day(ma_phong, ds)
+            if day_data and day_data["trangThaiLich"] == "Khóa":
+                calendar_repo.update_day(ma_phong, ds, "Trống", gia_theo_ngay if gia_theo_ngay > 0 else None)
+            d += timedelta(days=1)
+        msg = f"Đã mở ngày {ngay_bat_dau} → {ngay_ket_thuc}"
+
+    params = f"ma_phong={ma_phong}&msg={quote(msg)}"
+    if thang > 0 and nam > 0:
+        params += f"&thang={thang}&nam={nam}"
+    return RedirectResponse(url=f"/host/calendar?{params}", status_code=303)
 # ---- Bookings ----
 
 @router.get("/bookings", response_class=HTMLResponse)
@@ -256,9 +378,10 @@ def host_bookings(request: Request, tab: str = "pending", selected: str = ""):
 
     ma = user["maNguoiDung"]
     groups = {
-        "pending": booking_repo.get_by_host_rooms(ma, ["Chờ chủ nhà duyệt"]),
-        "approved": booking_repo.get_by_host_rooms(ma, ["Đã xác nhận", "Đang lưu trú", "Hoàn tất"]),
-        "rejected": booking_repo.get_by_host_rooms(ma, ["Bị từ chối", "Đã hủy"]),
+         "awaiting_payment": booking_repo.get_by_host_rooms(ma, ["Chờ thanh toán"]),
+         "pending": booking_repo.get_by_host_rooms(ma, ["Chờ chủ nhà duyệt"]),
+         "approved": booking_repo.get_by_host_rooms(ma, ["Đã xác nhận", "Đang lưu trú", "Hoàn tất"]),
+         "rejected": booking_repo.get_by_host_rooms(ma, ["Bị từ chối", "Đã hủy"]),
     }
     current = groups.get(tab, groups["pending"])
     active_booking = next((b for b in current if b["maDatPhong"] == selected),

@@ -76,7 +76,7 @@ def checkout_page(request: Request, ma_phong: str,
 def checkout_submit(request: Request, ma_phong: str,
                     checkin: str = Form(...), checkout: str = Form(...),
                     guests: int = Form(2), gio_nhan_phong: str = Form("14:00"),
-                    yeu_cau: str = Form(""), phuong_thuc: str = Form("Chuyển khoản ngân hàng")):
+                    yeu_cau: str = Form("")):
     try:
         user = require_role(request, "Khách thuê")
     except _LoginRequired:
@@ -86,14 +86,128 @@ def checkout_submit(request: Request, ma_phong: str,
         booking = booking_service.create_booking(
             user["maNguoiDung"], ma_phong, checkin, checkout, guests, gio_nhan_phong, yeu_cau or None
         )
-        paid = booking_service.pay_booking(booking["maDatPhong"], phuong_thuc)
         return RedirectResponse(
-            url=f"/booking/success/{paid['maDatPhong']}?method={quote(phuong_thuc)}",
+            url=f"/trips/{booking['maDatPhong']}/payment",
             status_code=303,
         )
     except booking_service.BookingError as e:
         return RedirectResponse(url=f"/?msg={quote(str(e))}", status_code=303)
 
+@router.get("/trips/{ma_dat_phong}/payment", response_class=HTMLResponse)
+def payment_page(request: Request, ma_dat_phong: str):
+    try:
+        user = require_role(request, "Khách thuê")
+    except _LoginRequired:
+        return login_redirect()
+
+    booking = booking_repo.get_by_id(ma_dat_phong)
+    if not booking:
+        raise HTTPException(status_code=404, detail="Không tìm thấy phiếu")
+    if booking["maKhachThue"] != user["maNguoiDung"]:
+        raise HTTPException(status_code=403, detail="Không có quyền")
+
+    # Tính thời gian còn lại
+    from datetime import datetime
+    expired = False
+    seconds_left = 0
+    if booking["trangThaiPhieu"] == "Chờ thanh toán" and booking.get("hanThanhToan"):
+        han = booking["hanThanhToan"]
+        if isinstance(han, str):
+            han = datetime.strptime(han[:19], "%Y-%m-%d %H:%M:%S")
+        seconds_left = max(0, int((han - datetime.now()).total_seconds()))
+        if seconds_left <= 0:
+            expired = True
+
+    if booking["trangThaiPhieu"] != "Chờ thanh toán":
+        expired = True
+
+    from app.services.payment_gateway import BANK_INFO, MOMO_INFO
+    return render(request, "guest/payment.html",
+                  title=f"Thanh toán — {booking['tenHomestay']}",
+                  active_nav="trips",
+                  booking=booking, expired=expired,
+                  seconds_left=seconds_left,
+                  bank_info=BANK_INFO, momo_info=MOMO_INFO)
+
+
+@router.post("/trips/{ma_dat_phong}/payment")
+def payment_submit(request: Request, ma_dat_phong: str,
+                   phuong_thuc: str = Form(...),
+                   card_number: str = Form(""),
+                   card_name: str = Form(""),
+                   card_expiry: str = Form(""),
+                   card_cvv: str = Form("")):
+    try:
+        user = require_role(request, "Khách thuê")
+    except _LoginRequired:
+        return login_redirect()
+
+    booking = booking_repo.get_by_id(ma_dat_phong)
+    if not booking or booking["maKhachThue"] != user["maNguoiDung"]:
+        raise HTTPException(status_code=403, detail="Không có quyền")
+    if booking["trangThaiPhieu"] != "Chờ thanh toán":
+        return RedirectResponse(
+            url=f"/trips/{ma_dat_phong}/payment?msg={quote('Phiếu không còn chờ thanh toán')}",
+            status_code=303)
+
+    # Kiểm tra hạn
+    from datetime import datetime
+    if booking.get("hanThanhToan"):
+        han = booking["hanThanhToan"]
+        if isinstance(han, str):
+            han = datetime.strptime(han[:19], "%Y-%m-%d %H:%M:%S")
+        if datetime.now() > han:
+            return RedirectResponse(
+                url=f"/trips/{ma_dat_phong}/payment?msg={quote('Phiếu đã quá hạn thanh toán')}",
+                status_code=303)
+
+    # Gọi cổng thanh toán giả lập
+    from app.services.payment_gateway import process_payment
+    result = process_payment(
+        ma_dat_phong, float(booking["tongTien"]), phuong_thuc,
+        card_number=card_number, card_name=card_name,
+        card_expiry=card_expiry, card_cvv=card_cvv,
+    )
+
+    if not result.success:
+        return RedirectResponse(
+            url=f"/trips/{ma_dat_phong}/payment?msg={quote(result.error)}&phuong_thuc={quote(phuong_thuc)}",
+            status_code=303)
+
+    # Thanh toán thành công
+    try:
+        pay_result = booking_service.pay_booking(
+            ma_dat_phong, phuong_thuc,
+            ma_giao_dich=result.ma_giao_dich,
+            ma_xac_nhan=result.ma_xac_nhan,
+        )
+        return RedirectResponse(
+            url=f"/trips/{ma_dat_phong}/payment/success?so_hd={pay_result['soHoaDon']}&ma_gd={result.ma_giao_dich}&ma_xn={result.ma_xac_nhan}&phuong_thuc={quote(phuong_thuc)}",
+            status_code=303)
+    except booking_service.BookingError as e:
+        return RedirectResponse(
+            url=f"/trips/{ma_dat_phong}/payment?msg={quote(str(e))}",
+            status_code=303)
+
+
+@router.get("/trips/{ma_dat_phong}/payment/success", response_class=HTMLResponse)
+def payment_success(request: Request, ma_dat_phong: str,
+                    so_hd: str = "", ma_gd: str = "", ma_xn: str = "",
+                    phuong_thuc: str = ""):
+    try:
+        user = require_role(request, "Khách thuê")
+    except _LoginRequired:
+        return login_redirect()
+
+    booking = booking_repo.get_by_id(ma_dat_phong)
+    if not booking:
+        raise HTTPException(status_code=404)
+
+    return render(request, "guest/payment_success.html",
+                  title="Thanh toán thành công",
+                  active_nav="trips",
+                  booking=booking, so_hd=so_hd, ma_gd=ma_gd,
+                  ma_xn=ma_xn, phuong_thuc=phuong_thuc)
 
 @router.get("/booking/success/{ma_dat_phong}", response_class=HTMLResponse)
 def booking_success(request: Request, ma_dat_phong: str, method: str = "Chuyển khoản ngân hàng"):

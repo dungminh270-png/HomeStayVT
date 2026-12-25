@@ -1308,3 +1308,67 @@ table.data-table tbody tr:hover {
   .form-row, .form-row-3 { grid-template-columns: 1fr; }
   .header-nav { display: none; }
 }
+/* ===== Calendar layout & selection ===== */
+.cal-layout {
+  display: flex;
+  gap: 24px;
+  align-items: flex-start;
+}
+.cal-sidebar {
+  width: 280px;
+  flex-shrink: 0;
+  position: sticky;
+  top: 80px;
+}
+@media (max-width: 860px) {
+  .cal-layout { flex-direction: column; }
+  .cal-sidebar { width: 100%; position: static; }
+}
+
+/* Selection highlight */
+.cal-cell--selected {
+  outline: 2px solid var(--primary) !important;
+  outline-offset: -2px;
+  z-index: 2;
+  position: relative;
+}
+.cal-cell[data-date] {
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* Trống: clean white, no extra label */
+.cal-cell--trong {
+  background: #fff;
+  color: var(--text);
+}
+
+/* Legend dots */
+.cal-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.cal-legend__dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  display: inline-block;
+}
+.cal-legend__dot--trong { background: #fff; border: 1px solid var(--border); }
+.cal-legend__dot--kin { background: var(--status-teal-bg, #D1FAE5); border: 1px solid var(--status-teal-text, #065F46); }
+.cal-legend__dot--cho { background: var(--status-amber-bg, #FEF3C7); border: 1px solid var(--status-amber-text, #92400E); }
+.cal-legend__dot--khoa { background: var(--gray-200, #E5E7EB); border: 1px solid var(--gray-500, #6B7280); }
+
+/* Sidebar info rows */
+.cal-info-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+}
+.cal-info-row:last-of-type {
+  border-bottom: none;
+}

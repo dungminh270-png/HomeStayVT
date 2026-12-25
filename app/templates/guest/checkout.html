@@ -47,21 +47,10 @@
         </div>
       </div>
 
-      <div class="card mb-24">
-        <h2 class="section-title">2. Phương thức thanh toán</h2>
-
-        <div style="display:flex; flex-direction:column; gap:10px;">
-          {% for pm in ["Chuyển khoản ngân hàng", "Ví điện tử MoMo", "Thẻ tín dụng / ghi nợ"] %}
-            <label class="card card--soft flex-center gap-12" style="padding:14px; cursor:pointer;">
-              <input type="radio" name="phuong_thuc" value="{{ pm }}" {{ 'checked' if loop.first else '' }}>
-              <span class="fw-600">{{ pm }}</span>
-            </label>
-          {% endfor %}
-        </div>
-      </div>
+      
 
       <p class="text-xs text-muted">
-        Tiền phòng được Vũng Tàu Homestay tạm giữ đến khi bạn nhận phòng, chưa chuyển cho chủ nhà.
+        Tiền phòng được Homestay VT tạm giữ đến khi bạn nhận phòng, chưa chuyển cho chủ nhà.
       </p>
     </div>
 
@@ -92,8 +81,8 @@
           <span>{{ total|vnd }}</span>
         </div>
 
-        <button type="submit" class="btn btn--primary btn--block btn--lg mt-16">
-          Thanh toán {{ total|vnd }}
+        <button type="submit" class="btn btn--primary btn--block btn--lg">
+         Đặt phòng
         </button>
       </div>
     </div>

@@ -52,7 +52,11 @@
 
           <div class="flex gap-8" style="flex-wrap:wrap;">
             {% if tab == "upcoming" %}
+              {% if b.trangThaiPhieu == "Chờ thanh toán" %}
+                <a href="/trips/{{ b.maDatPhong }}/payment" class="btn btn--primary btn--sm">Thanh toán ngay</a>
+              {% endif %}
               <a href="/homestays/{{ b.maPhong }}" class="btn btn--outline btn--sm">Xem phòng</a>
+              {% if b.trangThaiPhieu != "Chờ thanh toán" %}
               <button type="button"
                       class="btn btn--danger btn--sm"
                       data-modal-open="modalCancel"
@@ -61,6 +65,7 @@
                       data-amount="{{ b.tongTien|vnd }}">
                 Hủy đặt phòng
               </button>
+            {% endif %}
             {% elif tab == "completed" %}
               {% if not b.daDanhGia %}
                 <button type="button"

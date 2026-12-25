@@ -5,6 +5,8 @@
     <h1 class="page-title">Lịch phòng</h1>
 
     <form method="get" action="/host/calendar" class="flex-center gap-12">
+      <input type="hidden" name="thang" value="{{ thang }}">
+      <input type="hidden" name="nam" value="{{ nam }}">
       <label class="text-sm fw-600">Chọn homestay:</label>
       <select name="ma_phong" class="form-control" style="width:240px;" onchange="this.form.submit()">
         {% for p in listings %}
@@ -16,82 +18,258 @@
     </form>
   </div>
 
+  {% if selected_listing %}
   <div class="flex-between mb-16" style="flex-wrap:wrap; gap:12px;">
-    <h2 class="section-title" style="margin:0;">Tháng 12 / 2026 — {{ selected_listing.tenHomestay }}</h2>
-    <div class="flex gap-12 text-xs">
-      <span class="badge badge--gray" style="background:#FFF; border:1px solid var(--border);">Trống</span>
-      <span class="badge badge--teal">Kín (Đã đặt)</span>
-      <span class="badge badge--amber">Chờ duyệt</span>
-      <span class="badge badge--gray">Khóa (Chủ nhà chặn)</span>
+    <div class="flex-center gap-12">
+      <a href="/host/calendar?ma_phong={{ selected_listing.maPhong }}&thang={{ prev_thang }}&nam={{ prev_nam }}"
+         class="btn btn--outline btn--sm">← Tháng trước</a>
+
+      <form method="get" action="/host/calendar" class="flex-center gap-8" id="monthPickerForm">
+        <input type="hidden" name="ma_phong" value="{{ selected_listing.maPhong }}">
+        <select name="thang" class="form-control" style="width:auto;" onchange="document.getElementById('monthPickerForm').submit()">
+          {% for m in range(1, 13) %}
+            <option value="{{ m }}" {{ 'selected' if m == thang else '' }}>Tháng {{ m }}</option>
+          {% endfor %}
+        </select>
+        <select name="nam" class="form-control" style="width:auto;" onchange="document.getElementById('monthPickerForm').submit()">
+          {% for y in range(nam - 2, nam + 3) %}
+            <option value="{{ y }}" {{ 'selected' if y == nam else '' }}>{{ y }}</option>
+          {% endfor %}
+        </select>
+      </form>
+
+      <a href="/host/calendar?ma_phong={{ selected_listing.maPhong }}&thang={{ next_thang }}&nam={{ next_nam }}"
+         class="btn btn--outline btn--sm">Tháng sau →</a>
     </div>
   </div>
 
-  <div class="card">
-    <div class="calendar-grid mb-8">
-      {% for dow in ["T2", "T3", "T4", "T5", "T6", "T7", "CN"] %}
-        <div class="calendar-dow">{{ dow }}</div>
-      {% endfor %}
-    </div>
-    <div class="calendar-grid">
-      <!-- Dec 1, 2026 is Tuesday -> 1 empty offset cell -->
-      <div class="cal-cell cal-cell--empty"></div>
-      {% for d in days %}
-        {% set cls = "trong" if d.trangThaiLich == "Trống" else ("kin" if d.trangThaiLich == "Kín" else ("cho" if d.trangThaiLich == "Chờ" else "khoa")) %}
-        <div class="cal-cell cal-cell--{{ cls }}"
-             onclick="openCalModal('{{ d.ngay }}', '{{ d.trangThaiLich }}', {{ d.giaTheoNgay or selected_listing.giaPhongDem }})">
-          <div class="cal-cell__day">
-            <span>{{ d.ngay.day }}</span>
-            <span class="cal-cell__status">{{ d.trangThaiLich }}</span>
-          </div>
-          <div class="cal-cell__price">{{ ((d.giaTheoNgay or selected_listing.giaPhongDem) // 1000) }}k</div>
-        </div>
-      {% endfor %}
-    </div>
-  </div>
+<div class="flex-between mb-16">
+  <h2 class="section-title" style="margin:0;">Tháng {{ thang }}/{{ nam }}</h2>
+  <span class="text-xs text-muted">Giá hiển thị theo đêm</span>
 </div>
 
-<!-- Modal cập nhật ngày -->
-<div class="modal-backdrop" id="modalCalDay">
-  <div class="modal-dialog" style="max-width:420px;">
-    <div class="modal-header">
-      <h3 class="modal-title">Cập nhật lịch ngày <span id="calDayTitle"></span></h3>
-      <button type="button" class="modal-close" data-modal-close>×</button>
+  <div class="cal-layout">
+    <!-- Left: Calendar grid -->
+    <div class="card" style="flex:1; min-width:0;">
+      <div class="calendar-grid mb-8">
+        {% for dow in ["T2", "T3", "T4", "T5", "T6", "T7", "CN"] %}
+          <div class="calendar-dow">{{ dow }}</div>
+        {% endfor %}
+      </div>
+      <div class="calendar-grid">
+        {% for _ in range(first_dow) %}
+          <div class="cal-cell cal-cell--empty"></div>
+        {% endfor %}
+
+        {% for d in days %}
+          {% set status = d.trangThaiLich %}
+          {% set cls = "kin" if status == "Kín" else ("cho" if status == "Chờ" else ("khoa" if status == "Khóa" else "trong")) %}
+          <div class="cal-cell cal-cell--{{ cls }}" data-date="{{ d.ngay }}" data-status="{{ status }}" data-price="{{ d.giaTheoNgay or selected_listing.giaPhongDem }}">
+            <span class="cal-cell__num">{% if d.ngay is string %}{{ d.ngay[-2:] | int }}{% else %}{{ d.ngay.day }}{% endif %}</span>
+            {% if status != "Trống" %}
+              <span class="cal-cell__status">{{ status if status != "Khóa" else "Chặn" }}</span>
+            {% endif %}
+             <span class="cal-cell__price">{{ ((d.giaTheoNgay or selected_listing.giaPhongDem) | float // 1000) | int }}k</span>
+          </div>
+        {% endfor %}
+      </div>
     </div>
-    <form method="post" action="/host/calendar/update">
-      <div class="modal-body">
-        <input type="hidden" name="ma_phong" value="{{ selected_listing.maPhong }}">
-        <input type="hidden" name="ngay" id="calNgayInput">
-        <div class="form-group">
-          <label class="form-label">Trạng thái lịch</label>
-          <select name="trang_thai" id="calTrangThaiInput" class="form-control">
-            <option value="Trống">Trống (Mở đặt phòng)</option>
-            <option value="Khóa">Khóa (Chủ nhà chặn ngày)</option>
-            <option value="Kín">Kín</option>
-            <option value="Chờ">Chờ</option>
-          </select>
-        </div>
-        <div class="form-group" style="margin-bottom:0;">
-          <label class="form-label">Giá phòng ngày này (VNĐ)</label>
-          <input type="number" name="gia_theo_ngay" id="calGiaInput" class="form-control" step="50000" min="100000" required>
+
+    <!-- Right: Selection panel -->
+    <div class="cal-sidebar" id="calSidebar">
+      <div class="card" id="calSelectionCard">
+        <h3 class="fw-700 mb-16" style="font-size:16px;">Ngày đã chọn</h3>
+
+        <div id="calNoSelection" class="text-sm text-muted" style="padding:20px 0; text-align:center;">
+          Click chọn ngày bắt đầu,<br>
+          Click tiếp ngày kết thúc để chọn khoảng.
+</div>
+
+          <div id="calHasSelection" style="display:none;">
+          <div class="cal-info-row">
+            <span class="text-sm text-muted">Khoảng ngày</span>
+          </div>
+          <div class="cal-info-row" style="border-bottom:1px solid var(--border); padding-bottom:12px;">
+            <input type="text" id="calRangeDisplay" class="form-control" readonly
+                  style="cursor:pointer; text-align:center; font-weight:600; font-size:14px;" value="">
+            <input type="date" id="calDateFrom" style="position:absolute; opacity:0; pointer-events:none;">
+            <input type="date" id="calDateTo" style="position:absolute; opacity:0; pointer-events:none;">
+          </div>
+          <div class="cal-info-row" style="border-bottom:1px solid var(--border); padding:12px 0;">
+            <span class="text-sm text-muted">Giá mỗi đêm</span>
+            <span class="fw-600" id="calPriceLabel">—</span>
+          </div>
+
+          <form method="post" action="/host/calendar/update-range" id="calRangeForm">
+            <input type="hidden" name="ma_phong" value="{{ selected_listing.maPhong }}">
+            <input type="hidden" name="thang" value="{{ thang }}">
+            <input type="hidden" name="nam" value="{{ nam }}">
+            <input type="hidden" name="ngay_bat_dau" id="calStartInput">
+            <input type="hidden" name="ngay_ket_thuc" id="calEndInput">
+            <input type="hidden" name="gia_theo_ngay" id="calGiaInput" value="0">
+
+            <div class="flex gap-8 mt-16">
+              <button type="submit" name="hanh_dong" value="khoa" class="btn btn--primary" style="flex:1;">Chặn ngày</button>
+              <button type="submit" name="hanh_dong" value="mo" class="btn btn--outline" style="flex:1;">Mở ngày</button>
+            </div>
+          </form>
+
+          <div class="mt-16 text-xs text-muted" style="line-height:1.8;">
+            <div><strong>Kín:</strong> ngày có phiếu xác nhận</div>
+            <div><strong>Chờ duyệt:</strong> đang giữ chỗ</div>
+            <div><strong>Chặn:</strong> chủ nhà đóng lịch</div>
+          </div>
         </div>
       </div>
-      <div class="modal-footer">
-        <button type="button" class="btn btn--outline" data-modal-close>Hủy</button>
-        <button type="submit" class="btn btn--primary">Lưu thay đổi</button>
-      </div>
-    </form>
+    </div>
   </div>
+  {% else %}
+    <div class="card card--soft" style="text-align:center; padding:44px;">
+      <p class="text-muted">Chưa có bài đăng nào được duyệt để quản lý lịch.</p>
+    </div>
+  {% endif %}
 </div>
 {% endblock %}
 
 {% block scripts %}
 <script>
-  function openCalModal(ngay, status, price) {
-    document.getElementById("calDayTitle").textContent = ngay;
-    document.getElementById("calNgayInput").value = ngay;
-    document.getElementById("calTrangThaiInput").value = status;
-    document.getElementById("calGiaInput").value = price;
-    document.getElementById("modalCalDay").classList.add("open");
+(function() {
+  const cells = document.querySelectorAll('.cal-cell[data-date]');
+  if (!cells.length) return;
+
+  let firstDate = null;
+  let secondDate = null;
+  let step = 0;
+
+  const noSel = document.getElementById('calNoSelection');
+  const hasSel = document.getElementById('calHasSelection');
+  const rangeDisplay = document.getElementById('calRangeDisplay');
+  const dateFrom = document.getElementById('calDateFrom');
+  const dateTo = document.getElementById('calDateTo');
+  const priceLabel = document.getElementById('calPriceLabel');
+  const startInput = document.getElementById('calStartInput');
+  const endInput = document.getElementById('calEndInput');
+  const giaInput = document.getElementById('calGiaInput');
+
+  function formatVND(n) {
+    return n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.') + 'đ';
   }
+  function formatDate(ds) {
+    const p = ds.split('-');
+    return p[2] + '/' + p[1] + '/' + p[0];
+  }
+  function getDate(cell) { return cell.dataset.date; }
+  function getPrice(cell) { return parseInt(cell.dataset.price) || 0; }
+
+  function clearHighlight() {
+    cells.forEach(c => c.classList.remove('cal-cell--selected'));
+  }
+
+  function highlightRange(d1, d2) {
+    cells.forEach(c => {
+      const d = getDate(c);
+      c.classList.toggle('cal-cell--selected', d >= d1 && d <= d2);
+    });
+  }
+
+  function applySelection(d1, d2) {
+    if (d1 > d2) { const t = d1; d1 = d2; d2 = t; }
+
+    highlightRange(d1, d2);
+    noSel.style.display = 'none';
+    hasSel.style.display = '';
+
+    // Cập nhật display
+    if (d1 === d2) {
+      rangeDisplay.value = formatDate(d1);
+    } else {
+      rangeDisplay.value = formatDate(d1) + ' – ' + formatDate(d2);
+    }
+
+    // Hidden inputs cho form submit
+    startInput.value = d1;
+    endInput.value = d2;
+    dateFrom.value = d1;
+    dateTo.value = d2;
+
+    // Tính giá trung bình
+    let total = 0, count = 0;
+    cells.forEach(c => {
+      const d = getDate(c);
+      if (d >= d1 && d <= d2) { total += getPrice(c); count++; }
+    });
+    const avg = count > 0 ? Math.round(total / count) : 0;
+    priceLabel.textContent = formatVND(avg);
+    giaInput.value = avg;
+
+    firstDate = d1;
+    secondDate = d2;
+  }
+
+  function clearSelection() {
+    clearHighlight();
+    firstDate = null;
+    secondDate = null;
+    step = 0;
+    noSel.style.display = '';
+    hasSel.style.display = 'none';
+    rangeDisplay.value = '';
+  }
+
+  // === Click trên lịch ===
+  cells.forEach(cell => {
+    cell.addEventListener('click', function(e) {
+      e.preventDefault();
+      e.stopPropagation();
+      const d = getDate(cell);
+
+      if (step === 0 || step === 2) {
+        clearHighlight();
+        firstDate = d;
+        secondDate = d;
+        step = 1;
+        applySelection(d, d);
+      } else if (step === 1) {
+        secondDate = d;
+        step = 2;
+        applySelection(firstDate, secondDate);
+      }
+    });
+
+    cell.addEventListener('mouseenter', function() {
+      if (step === 1) {
+        const h = getDate(cell);
+        const d1 = firstDate <= h ? firstDate : h;
+        const d2 = firstDate <= h ? h : firstDate;
+        highlightRange(d1, d2);
+      }
+    });
+  });
+
+  // === Click vào ô display → mở date picker chọn ngày bắt đầu ===
+  rangeDisplay.addEventListener('click', function() {
+    dateFrom.showPicker ? dateFrom.showPicker() : dateFrom.click();
+  });
+
+  dateFrom.addEventListener('change', function() {
+    if (dateFrom.value) {
+      firstDate = dateFrom.value;
+      secondDate = dateTo.value || firstDate;
+      step = 1;
+      applySelection(firstDate, firstDate);
+      // Mở picker ngày kết thúc
+      setTimeout(function() {
+        dateTo.showPicker ? dateTo.showPicker() : dateTo.click();
+      }, 300);
+    }
+  });
+
+  dateTo.addEventListener('change', function() {
+    if (dateFrom.value && dateTo.value) {
+      step = 2;
+      applySelection(dateFrom.value, dateTo.value);
+    }
+  });
+})();
 </script>
 {% endblock %}
