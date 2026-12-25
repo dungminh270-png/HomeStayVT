@@ -1,4 +1,4 @@
-﻿USE HomestayVT;
+USE HomestayVT;
 GO
 
 -- ============================================================
@@ -131,21 +131,21 @@ GO
 -- HINHANH
 -- ============================================================
 INSERT INTO HINHANH (maHinhAnh, maPhong, duongDan, thuTu) VALUES
-('HA001','P001','/static/img/placeholder.svg',1),
-('HA002','P001','/static/img/placeholder.svg',2),
-('HA003','P001','/static/img/placeholder.svg',3),
-('HA004','P002','/static/img/placeholder.svg',1),
-('HA005','P002','/static/img/placeholder.svg',2),
-('HA006','P002','/static/img/placeholder.svg',3),
-('HA007','P003','/static/img/placeholder.svg',1),
-('HA008','P003','/static/img/placeholder.svg',2),
-('HA009','P004','/static/img/placeholder.svg',1),
-('HA010','P004','/static/img/placeholder.svg',2),
-('HA011','P005','/static/img/placeholder.svg',1),
-('HA012','P005','/static/img/placeholder.svg',2),
-('HA013','P006','/static/img/placeholder.svg',1),
-('HA014','P007','/static/img/placeholder.svg',1),
-('HA015','P008','/static/img/placeholder.svg',1);
+('HA001','P001','/static/img/seed/p001_1.jpg',1),
+('HA002','P001','/static/img/seed/p001_2.jpg',2),
+('HA003','P001','/static/img/seed/p001_3.jpg',3),
+('HA004','P002','/static/img/seed/p002_1.jpg',1),
+('HA005','P002','/static/img/seed/p002_2.jpg',2),
+('HA006','P002','/static/img/seed/p002_3.jpg',3),
+('HA007','P003','/static/img/seed/p003_1.jpg',1),
+('HA008','P003','/static/img/seed/p003_2.jpg',2),
+('HA009','P004','/static/img/seed/p004_1.jpg',1),
+('HA010','P004','/static/img/seed/p004_2.jpg',2),
+('HA011','P005','/static/img/seed/p005_1.jpg',1),
+('HA012','P005','/static/img/seed/p005_2.jpg',2),
+('HA013','P006','/static/img/seed/p006_1.jpg',1),
+('HA014','P007','/static/img/seed/p007_1.jpg',1),
+('HA015','P008','/static/img/seed/p008_1.jpg',1);
 GO
 
 -- ============================================================

@@ -63,8 +63,8 @@
       {% for item in listings %}
         <a href="/homestays/{{ item.maPhong }}" class="homestay-card">
           <div class="homestay-card__img">
-            <span class="homestay-card__tag">{{ item.khuVuc }} · {{ item.loaiPhong }}</span>
-            <span>{{ item.hinhAnh[0] if item.hinhAnh else item.tenHomestay }}</span>
+            <span class="homestay-card__tag" style="z-index:1;">{{ item.khuVuc }} · {{ item.loaiPhong }}</span>
+            <img src="{{ item.hinhAnh[0] if item.hinhAnh else '/static/img/placeholder.svg' }}" alt="{{ item.tenHomestay }}" style="width:100%; height:100%; object-fit:cover; display:block;">
           </div>
           <div class="homestay-card__body">
             <div class="homestay-card__top">
