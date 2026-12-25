@@ -52,3 +52,16 @@ MOMO_INFO = {
     "so_dien_thoai": "0909 000 111",
     "ten_tai_khoan": "HOMESTAY VT",
 }
+
+def process_refund(ma_dat_phong: str, so_tien: float) -> PaymentResult:
+    """Mô phỏng hoàn tiền qua cổng thanh toán."""
+    now = datetime.now()
+    ma_gd = f"RF{now.strftime('%Y%m%d%H%M%S')}{random.randint(10,99)}"
+    ma_xn = f"RX{random.randint(100000, 999999)}"
+
+    # Giả lập: luôn thành công (tỷ lệ thất bại 0% để demo)
+    return PaymentResult(
+        success=True,
+        ma_giao_dich=ma_gd,
+        ma_xac_nhan=ma_xn,
+    )

@@ -2,6 +2,7 @@
 
 from datetime import datetime
 from urllib.parse import quote
+from app.repositories import listing_repo, review_repo, booking_repo, refund_repo
 from fastapi import APIRouter, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 
@@ -249,10 +250,55 @@ def cancel_trip(request: Request, ma_dat_phong: str = Form(...), ly_do: str = Fo
     except _LoginRequired:
         return login_redirect()
     try:
-        booking_service.cancel_booking(ma_dat_phong, user["maNguoiDung"], ly_do)
-        return RedirectResponse(url=f"/trips?tab=cancelled&msg={quote('Đã hủy phiếu ' + ma_dat_phong)}", status_code=303)
+        result = booking_service.cancel_booking(ma_dat_phong, user["maNguoiDung"], ly_do)
+
+        if not result.get("hoantien_ok", True):
+            msg = f"Đã hủy phiếu {ma_dat_phong}. Hoàn tiền đang chờ xử lý bởi QTV."
+        elif result["tienHoan"] > 0:
+            msg = f"Đã hủy phiếu {ma_dat_phong}. Hoàn {result['tienHoan']:,.0f}đ cho bạn."
+        else:
+            msg = f"Đã hủy phiếu {ma_dat_phong}."
+
+        return RedirectResponse(url=f"/trips?tab=cancelled&msg={quote(msg)}", status_code=303)
     except booking_service.BookingError as e:
         return RedirectResponse(url=f"/trips?msg={quote(str(e))}", status_code=303)
+
+@router.get("/api/cancel-preview/{ma_dat_phong}")
+def cancel_preview(request: Request, ma_dat_phong: str):
+    """API trả JSON thông tin hoàn tiền để hiển thị trong modal hủy."""
+    try:
+        user = require_role(request, "Khách thuê")
+    except _LoginRequired:
+        from fastapi.responses import JSONResponse
+        return JSONResponse({"error": "Chưa đăng nhập"}, status_code=401)
+
+    try:
+        info = booking_service.calculate_refund(ma_dat_phong, user["maNguoiDung"])
+        return info
+    except booking_service.BookingError as e:
+        from fastapi.responses import JSONResponse
+        return JSONResponse({"error": str(e)}, status_code=400)
+
+@router.get("/trips/{ma_dat_phong}/refund", response_class=HTMLResponse)
+def view_refund(request: Request, ma_dat_phong: str):
+    try:
+        user = require_role(request, "Khách thuê")
+    except _LoginRequired:
+        return login_redirect()
+
+    booking = booking_repo.get_by_id(ma_dat_phong)
+    if not booking or booking["maKhachThue"] != user["maNguoiDung"]:
+        raise HTTPException(status_code=403, detail="Không có quyền")
+
+    from app.repositories import refund_repo
+    bien_ban = refund_repo.get_by_booking(ma_dat_phong)
+    if not bien_ban:
+        raise HTTPException(status_code=404, detail="Chưa có biên bản hoàn tiền")
+
+    return render(request, "guest/refund_detail.html",
+                  title="Biên bản hoàn tiền",
+                  active_nav="trips",
+                  booking=booking, bien_ban=bien_ban)
 
 
 @router.post("/trips/review")

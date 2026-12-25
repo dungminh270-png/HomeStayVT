@@ -25,3 +25,24 @@ def next_id() -> str:
     row = fetch_one("SELECT TOP 1 soBienBan FROM BIENBANHOANTIEN ORDER BY soBienBan DESC")
     num = int(row["soBienBan"].replace("BB", "")) + 1 if row else 1
     return f"BB{num:04d}"
+
+def get_by_booking(ma_dat_phong: str) -> dict | None:
+    """Tìm biên bản hoàn tiền qua maDatPhong (thông qua hóa đơn)."""
+    return fetch_one(
+        """SELECT bb.*, hd.maDatPhong
+           FROM BIENBANHOANTIEN bb
+           JOIN HOADONTHANHTOAN hd ON bb.soHoaDon = hd.soHoaDon
+           WHERE hd.maDatPhong = ?""",
+        (ma_dat_phong,),
+    )
+
+
+def get_by_id(so_bien_ban: str) -> dict | None:
+    return fetch_one(
+        """SELECT bb.*, hd.maDatPhong, hd.soTienThanhToan, hd.phuongThucTT,
+                  hd.trangThaiThanhToan
+           FROM BIENBANHOANTIEN bb
+           JOIN HOADONTHANHTOAN hd ON bb.soHoaDon = hd.soHoaDon
+           WHERE bb.soBienBan = ?""",
+        (so_bien_ban,),
+    )

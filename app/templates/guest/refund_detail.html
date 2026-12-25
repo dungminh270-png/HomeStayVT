@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="container">
+  <div class="mb-16 text-sm text-muted">
+    <a href="/trips?tab=cancelled" class="text-primary">← Chuyến đi đã hủy</a>
+  </div>
+
+  <div class="auth-wrap auth-wrap--wide">
+    <div class="card" style="max-width:640px; margin:0 auto;">
+      <h1 class="page-title" style="font-size:20px; margin-bottom:16px;">Biên bản hoàn tiền</h1>
+
+      <div class="summary-row">
+        <span class="text-muted">Số biên bản</span>
+        <span class="fw-700">{{ bien_ban.soBienBan }}</span>
+      </div>
+      <div class="summary-row">
+        <span class="text-muted">Loại biên bản</span>
+        <span class="fw-600">{{ bien_ban.loaiBienBan }}</span>
+      </div>
+      <div class="summary-row">
+        <span class="text-muted">Mã phiếu đặt phòng</span>
+        <span class="fw-600">{{ booking.maDatPhong }}</span>
+      </div>
+      <div class="summary-row">
+        <span class="text-muted">Số hóa đơn</span>
+        <span>{{ bien_ban.soHoaDon }}</span>
+      </div>
+      <div class="summary-row">
+        <span class="text-muted">Homestay</span>
+        <span class="fw-600">{{ booking.tenHomestay }} ({{ booking.khuVuc }})</span>
+      </div>
+      <div class="summary-row">
+        <span class="text-muted">Khách thuê</span>
+        <span>{{ booking.tenKhachThue }}</span>
+      </div>
+      <div class="summary-row">
+        <span class="text-muted">Chủ nhà</span>
+        <span>{{ booking.tenChuNha }}</span>
+      </div>
+
+      <hr style="border:none; border-top:1px solid var(--border); margin:16px 0;">
+
+      <div class="summary-row">
+        <span class="text-muted">Tổng tiền đã thanh toán</span>
+        <span class="fw-600">{{ bien_ban.soTienThanhToan|vnd if bien_ban.soTienThanhToan else booking.tongTien|vnd }}</span>
+      </div>
+      <div class="summary-row">
+        <span class="text-muted">Số tiền hoàn khách</span>
+        <span class="fw-700" style="color:var(--status-teal-text);">{{ bien_ban.soTienHoanKhach|vnd }}</span>
+      </div>
+      <div class="summary-row">
+        <span class="text-muted">Số tiền chuyển chủ nhà</span>
+        <span class="fw-600">{{ bien_ban.soTienChuyenChuNha|vnd }}</span>
+      </div>
+      <div class="summary-row">
+        <span class="text-muted">Trạng thái hóa đơn</span>
+        {% if bien_ban.trangThaiThanhToan %}
+          <span class="badge {{ 'badge--green' if 'Đã hoàn' in bien_ban.trangThaiThanhToan else 'badge--amber' }}">
+            {{ bien_ban.trangThaiThanhToan }}
+          </span>
+        {% else %}
+          <span>—</span>
+        {% endif %}
+      </div>
+
+      <hr style="border:none; border-top:1px solid var(--border); margin:16px 0;">
+
+      <div class="summary-row" style="flex-direction:column; align-items:flex-start; gap:4px;">
+        <span class="text-muted">Lý do hủy</span>
+        <span>{{ bien_ban.lyDoHoanTraDenBu or booking.lyDoTuChoiHuy or "—" }}</span>
+      </div>
+      <div class="summary-row" style="flex-direction:column; align-items:flex-start; gap:4px;">
+        <span class="text-muted">Nội dung biên bản</span>
+        <span class="text-sm">{{ bien_ban.noiDungBienBan }}</span>
+      </div>
+      <div class="summary-row">
+        <span class="text-muted">Ngày lập</span>
+        <span>{{ bien_ban.ngayLap }}</span>
+      </div>
+
+      <div class="mt-24" style="text-align:center;">
+        <a href="/trips?tab=cancelled" class="btn btn--outline">← Quay lại</a>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

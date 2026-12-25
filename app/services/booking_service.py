@@ -222,65 +222,245 @@ def _parse_refund_percent(chinh_sach: str, days_before: int) -> int:
 
     return 0
 
+def calculate_refund(ma_dat_phong: str, ma_khach: str = None) -> dict:
+    """Tính số tiền hoàn khi hủy phiếu, trả về dict chi tiết."""
+    from datetime import datetime
 
-def cancel_booking(ma_dat_phong, ma_khach, ly_do) -> dict:
     booking = booking_repo.get_by_id(ma_dat_phong)
     if not booking:
-        raise BookingError("Phiếu không tồn tại.")
-    if booking["maKhachThue"] != ma_khach:
-        raise BookingError("Bạn không phải người đặt phòng này.")
+        raise BookingError("Không tìm thấy phiếu đặt phòng.")
 
-    cancellable = ["Chờ thanh toán", "Chờ chủ nhà duyệt", "Đã xác nhận"]
-    if booking["trangThaiPhieu"] not in cancellable:
-        raise BookingError(f"Không thể hủy phiếu ở trạng thái {booking['trangThaiPhieu']}.")
+    if ma_khach and booking["maKhachThue"] != ma_khach:
+        raise BookingError("Không có quyền hủy phiếu này.")
 
-    # Tính % hoàn theo chính sách khi phiếu Đã xác nhận
-    tong_tien = _to_decimal(booking["tongTien"])
-    if booking["trangThaiPhieu"] == "Đã xác nhận":
-        ngay_nhan = datetime.strptime(str(booking["ngayNhanPhong"])[:10], "%Y-%m-%d").date()
-        days_before = (ngay_nhan - datetime.now().date()).days
-        chinh_sach = booking.get("chinhSachHuy") or ""
-        refund_pct = _parse_refund_percent(chinh_sach, days_before)
-        refund_amount = (tong_tien * Decimal(str(refund_pct)) / Decimal("100")).quantize(Decimal("1"))
-    elif booking["trangThaiPhieu"] == "Chờ chủ nhà duyệt":
-        refund_amount = tong_tien  # Chưa duyệt → hoàn 100%
-        refund_pct = 100
+    trang_thai = booking["trangThaiPhieu"]
+
+    # Không cho hủy các trạng thái này
+    if trang_thai in ("Đang lưu trú", "Hoàn tất", "Tranh chấp", "Đã hủy", "Bị từ chối"):
+        raise BookingError(f"Phiếu ở trạng thái '{trang_thai}' không thể hủy. Vui lòng gửi khiếu nại nếu cần.")
+
+    tong_tien = float(booking["tongTien"])
+    listing = listing_repo.get_by_id(booking["maPhong"])
+    chinh_sach = listing.get("chinhSachHuy", "") if listing else ""
+
+    # Tính thời gian còn lại trước ngày nhận phòng
+    now = datetime.now()
+    ngay_nhan = booking["ngayNhanPhong"]
+    if isinstance(ngay_nhan, str):
+        ngay_nhan = datetime.strptime(str(ngay_nhan)[:10], "%Y-%m-%d")
     else:
-        refund_amount = Decimal("0")  # Chờ thanh toán → không có tiền
-        refund_pct = 0
+        ngay_nhan = datetime.combine(ngay_nhan, datetime.min.time())
 
-    host_amount = tong_tien - refund_amount
+    delta = ngay_nhan - now
+    hours_left = max(0, delta.total_seconds() / 3600)
+    days_left = hours_left / 24
 
-    booking_repo.update_status(ma_dat_phong, "Đã hủy", ly_do=ly_do)
+    # Tính tỷ lệ hoàn
+    if trang_thai == "Chờ thanh toán":
+        # Chưa thanh toán → hoàn 0, không tạo biên bản hoàn tiền
+        ty_le = 0
+        tien_hoan = 0
+        tien_chu_nha = 0
+        ghi_chu = "Phiếu chưa thanh toán, không phát sinh hoàn tiền."
+    elif trang_thai == "Chờ chủ nhà duyệt":
+        # Chủ nhà chưa duyệt → hoàn 100%
+        ty_le = 100
+        tien_hoan = tong_tien
+        tien_chu_nha = 0
+        ghi_chu = "Chủ nhà chưa duyệt, hoàn 100% cho khách."
+    elif trang_thai == "Đã xác nhận":
+        # Áp dụng chính sách hủy
+        ty_le, ghi_chu = _parse_cancellation_policy(chinh_sach, days_left, hours_left)
+        tien_hoan = round(tong_tien * ty_le / 100)
+        tien_chu_nha = tong_tien - tien_hoan
+    else:
+        ty_le = 0
+        tien_hoan = 0
+        tien_chu_nha = tong_tien
+        ghi_chu = "Không áp dụng hoàn tiền."
+
+    return {
+        "maDatPhong": ma_dat_phong,
+        "tenHomestay": booking.get("tenHomestay", ""),
+        "ngayNhanPhong": str(booking["ngayNhanPhong"])[:10],
+        "ngayTraPhong": str(booking["ngayTraPhong"])[:10],
+        "soDemLuuTru": booking["soDemLuuTru"],
+        "trangThaiPhieu": trang_thai,
+        "chinhSachHuy": chinh_sach,
+        "hoursLeft": round(hours_left, 1),
+        "daysLeft": round(days_left, 1),
+        "tyLeHoan": ty_le,
+        "tongTien": tong_tien,
+        "tienHoan": tien_hoan,
+        "tienChuNha": tien_chu_nha,
+        "ghiChu": ghi_chu,
+        "canHoanTien": tien_hoan > 0 and trang_thai != "Chờ thanh toán",
+    }
+
+
+def _parse_cancellation_policy(chinh_sach: str, days_left: float, hours_left: float) -> tuple:
+    """Parse chính sách hủy dạng text → (tỷ lệ hoàn %, ghi chú).
+
+    Hỗ trợ format: "Hoàn X% nếu hủy trước N ngày; hoàn Y% trước M giờ; không hoàn trong vòng K giờ."
+    """
+    if not chinh_sach:
+        return (0, "Không có chính sách hủy, không hoàn tiền.")
+
+    import re
+    rules = []
+    # Tìm các rule dạng "Hoàn X% ... trước N ngày" hoặc "trước N giờ"
+    parts = re.split(r'[;.]', chinh_sach)
+    for part in parts:
+        part = part.strip().lower()
+        if not part:
+            continue
+
+        pct_match = re.search(r'hoàn\s+(\d+)%', part)
+        day_match = re.search(r'trước\s+(\d+)\s*ngày', part)
+        hour_match = re.search(r'trước\s+(\d+)\s*giờ', part)
+
+        if pct_match:
+            pct = int(pct_match.group(1))
+            if day_match:
+                threshold_hours = int(day_match.group(1)) * 24
+                rules.append((threshold_hours, pct))
+            elif hour_match:
+                threshold_hours = int(hour_match.group(1))
+                rules.append((threshold_hours, pct))
+
+        if 'không hoàn' in part:
+            hour_match2 = re.search(r'(\d+)\s*giờ', part)
+            if hour_match2:
+                rules.append((int(hour_match2.group(1)), 0))
+            else:
+                rules.append((0, 0))
+
+    if not rules:
+        return (0, f"Không parse được chính sách: {chinh_sach}")
+
+    # Sort theo threshold giảm dần (rule nghiêm ngặt nhất trước)
+    rules.sort(key=lambda x: x[0], reverse=True)
+
+    for threshold_hours, pct in rules:
+        if hours_left >= threshold_hours:
+            if pct > 0:
+                return (pct, f"Hủy trước {threshold_hours}h nhận phòng → hoàn {pct}%.")
+            else:
+                return (0, f"Trong vòng {threshold_hours}h nhận phòng → không hoàn tiền.")
+
+    # Nếu không match rule nào → rule cuối (thường là không hoàn)
+    last_pct = rules[-1][1]
+    return (last_pct, f"Áp dụng mức hoàn {last_pct}% theo chính sách.")
+
+def cancel_booking(ma_dat_phong: str, ma_khach: str, ly_do: str) -> dict:
+    """Hủy phiếu đặt phòng, tính hoàn tiền, lập biên bản."""
+    from datetime import datetime
+
+    if not ly_do or not ly_do.strip():
+        raise BookingError("Vui lòng nhập lý do hủy.")
+
+    # Tính tiền hoàn
+    refund_info = calculate_refund(ma_dat_phong, ma_khach)
+    booking = booking_repo.get_by_id(ma_dat_phong)
+    trang_thai = refund_info["trangThaiPhieu"]
+
+    # Hủy phiếu
+    booking_repo.update_status(ma_dat_phong, "Đã hủy", ly_do=ly_do.strip())
+
+    # Mở lịch phòng
     calendar_repo.update_range_status(
-        booking["maPhong"], str(booking["ngayNhanPhong"]), str(booking["ngayTraPhong"]), "Trống"
+        booking["maPhong"],
+        refund_info["ngayNhanPhong"],
+        refund_info["ngayTraPhong"],
+        "Trống",
     )
 
+    result = {
+        "maDatPhong": ma_dat_phong,
+        "tienHoan": refund_info["tienHoan"],
+        "tienChuNha": refund_info["tienChuNha"],
+        "tyLeHoan": refund_info["tyLeHoan"],
+        "ghiChu": refund_info["ghiChu"],
+        "soBienBan": None,
+        "maGiaoDichHoan": None,
+        "maXacNhanHoan": None,
+        "hoantien_ok": True,
+    }
+
+    # Phiếu chờ thanh toán: chưa có hóa đơn → không tạo biên bản
+    if trang_thai == "Chờ thanh toán":
+        return result
+
+    # Có hóa đơn → xử lý hoàn tiền
     invoice = invoice_repo.get_by_booking(ma_dat_phong)
-    if invoice:
-        if refund_amount == tong_tien:
-            invoice_repo.update_status(invoice["soHoaDon"], "Đã hoàn")
-        elif refund_amount > 0:
-            invoice_repo.update_status(invoice["soHoaDon"], "Đã hoàn một phần")
+    if not invoice:
+        return result
+
+    tien_hoan = refund_info["tienHoan"]
+    tien_chu_nha = refund_info["tienChuNha"]
+    tong_tien = refund_info["tongTien"]
+
+    # Mô phỏng hoàn tiền qua cổng thanh toán
+    ma_gd_hoan = None
+    ma_xn_hoan = None
+    hoantien_ok = True
+
+    if tien_hoan > 0:
+        from app.services.payment_gateway import process_refund
+        refund_result = process_refund(ma_dat_phong, tien_hoan)
+        if refund_result.success:
+            ma_gd_hoan = refund_result.ma_giao_dich
+            ma_xn_hoan = refund_result.ma_xac_nhan
         else:
-            invoice_repo.update_status(invoice["soHoaDon"], "Đã chuyển cho chủ nhà")
+            # Thử lại 1 lần
+            refund_result = process_refund(ma_dat_phong, tien_hoan)
+            if refund_result.success:
+                ma_gd_hoan = refund_result.ma_giao_dich
+                ma_xn_hoan = refund_result.ma_xac_nhan
+            else:
+                hoantien_ok = False
 
-        refund_repo.create({
-            "soBienBan": refund_repo.next_id(),
-            "soHoaDon": invoice["soHoaDon"],
-            "loaiBienBan": "Hủy phòng thường",
-            "noiDungBienBan": f"Khách hủy phiếu {ma_dat_phong}. Hoàn {refund_pct}% ({refund_amount}đ).",
-            "lyDoHoanTraDenBu": ly_do,
-            "soTienHoanKhach": refund_amount,
-            "soTienChuyenChuNha": host_amount,
-        })
+    # Cập nhật trạng thái hóa đơn
+    if not hoantien_ok:
+        invoice_repo.update_status(invoice["soHoaDon"], "Chờ hoàn tiền")
+    elif tien_hoan >= tong_tien:
+        invoice_repo.update_status(invoice["soHoaDon"], "Đã hoàn")
+    elif tien_hoan > 0:
+        invoice_repo.update_status(invoice["soHoaDon"], "Đã hoàn một phần")
+    else:
+        invoice_repo.update_status(invoice["soHoaDon"], "Đã chuyển cho chủ nhà")
 
-    from app.database import execute as db_exec
-    db_exec(
-        "UPDATE PHIEUDATPHONG SET hoaHongNenTang = 0, soTienThucNhan = 0 WHERE maDatPhong = ?",
-        (ma_dat_phong,),
+    # Lập biên bản hoàn tiền
+    so_bb = refund_repo.next_id()
+    noi_dung = (
+        f"Khách hủy phiếu {ma_dat_phong}. "
+        f"Lý do: {ly_do.strip()}. "
+        f"Tỷ lệ hoàn: {refund_info['tyLeHoan']}%. "
+        f"Hoàn khách: {tien_hoan:,.0f}đ, chuyển chủ nhà: {tien_chu_nha:,.0f}đ."
     )
-    return booking_repo.get_by_id(ma_dat_phong)
+    if not hoantien_ok:
+        noi_dung += " Hoàn tiền qua cổng thất bại, chờ QTV xử lý thủ công."
+
+    refund_repo.create({
+        "soBienBan": so_bb,
+        "maKhieuNai": None,
+        "soHoaDon": invoice["soHoaDon"],
+        "maNguoiLap": None,
+        "loaiBienBan": "Hủy phòng thường",
+        "noiDungBienBan": noi_dung,
+        "lyDoHoanTraDenBu": ly_do.strip(),
+        "soTienHoanKhach": tien_hoan,
+        "soTienChuyenChuNha": tien_chu_nha,
+        "soTienBoiThuongBoSung": 0,
+        "hinhThucHoanTra": "Hoàn qua phương thức thanh toán gốc",
+    })
+
+    result["soBienBan"] = so_bb
+    result["maGiaoDichHoan"] = ma_gd_hoan
+    result["maXacNhanHoan"] = ma_xn_hoan
+    result["hoantien_ok"] = hoantien_ok
+
+    return result
 
 
 # ---------- 5. Đánh giá ----------

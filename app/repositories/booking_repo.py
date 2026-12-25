@@ -11,6 +11,11 @@ def get_by_id(ma_dat_phong: str) -> dict | None:
                   nc.hoTen as tenChuNha,
                   CASE WHEN EXISTS (SELECT 1 FROM DANHGIA WHERE maDatPhong = p.maDatPhong)
                        THEN 1 ELSE 0 END as daDanhGia
+                       ,CASE WHEN EXISTS (
+                        SELECT 1 FROM BIENBANHOANTIEN bb
+                        JOIN HOADONTHANHTOAN hd ON bb.soHoaDon = hd.soHoaDon
+                        WHERE hd.maDatPhong = p.maDatPhong
+                    ) THEN 1 ELSE 0 END as co_bien_ban
            FROM PHIEUDATPHONG p
            JOIN BAIDANGPHONG b ON p.maPhong = b.maPhong
            JOIN NGUOIDUNG nk ON p.maKhachThue = nk.maNguoiDung
@@ -27,6 +32,11 @@ def get_by_guest(ma_khach: str, statuses: list[str] = None) -> list[dict]:
                nc.hoTen as tenChuNha,
                CASE WHEN EXISTS (SELECT 1 FROM DANHGIA WHERE maDatPhong = p.maDatPhong)
                     THEN 1 ELSE 0 END as daDanhGia
+                    ,CASE WHEN EXISTS (
+                    SELECT 1 FROM BIENBANHOANTIEN bb
+                    JOIN HOADONTHANHTOAN hd ON bb.soHoaDon = hd.soHoaDon
+                    WHERE hd.maDatPhong = p.maDatPhong
+                ) THEN 1 ELSE 0 END as co_bien_ban
         FROM PHIEUDATPHONG p
         JOIN BAIDANGPHONG b ON p.maPhong = b.maPhong
         JOIN NGUOIDUNG nk ON p.maKhachThue = nk.maNguoiDung
@@ -50,6 +60,11 @@ def get_by_host_rooms(ma_chu_nha: str, statuses: list[str] = None) -> list[dict]
                nc.hoTen as tenChuNha,
                CASE WHEN EXISTS (SELECT 1 FROM DANHGIA WHERE maDatPhong = p.maDatPhong)
                     THEN 1 ELSE 0 END as daDanhGia
+                    ,CASE WHEN EXISTS (
+                    SELECT 1 FROM BIENBANHOANTIEN bb
+                    JOIN HOADONTHANHTOAN hd ON bb.soHoaDon = hd.soHoaDon
+                    WHERE hd.maDatPhong = p.maDatPhong
+                ) THEN 1 ELSE 0 END as co_bien_ban
         FROM PHIEUDATPHONG p
         JOIN BAIDANGPHONG b ON p.maPhong = b.maPhong
         JOIN NGUOIDUNG nk ON p.maKhachThue = nk.maNguoiDung

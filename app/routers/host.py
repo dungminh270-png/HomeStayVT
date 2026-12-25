@@ -3,6 +3,7 @@
 import uuid
 from urllib.parse import quote
 from datetime import datetime, timedelta
+from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile
 from fastapi import APIRouter, File, Form, Request, UploadFile
 from fastapi.responses import HTMLResponse, RedirectResponse
 from typing import List
@@ -447,6 +448,32 @@ def host_dispute_explain(request: Request, ma_kn: str, giai_trinh: str = Form(..
         status_code=303,
     )
 
+
+@router.get("/bookings/{ma_dat_phong}/refund", response_class=HTMLResponse)
+def host_view_refund(request: Request, ma_dat_phong: str):
+    try:
+        user = _host(request)
+    except _LoginRequired:
+        return login_redirect()
+
+    booking = booking_repo.get_by_id(ma_dat_phong)
+    if not booking:
+        raise HTTPException(status_code=404, detail="Không tìm thấy phiếu")
+
+    # Kiểm tra phiếu thuộc homestay của chủ nhà
+    listing = listing_repo.get_by_id(booking["maPhong"])
+    if not listing or listing["maChuNha"] != user["maNguoiDung"]:
+        raise HTTPException(status_code=403, detail="Không có quyền")
+
+    from app.repositories import refund_repo
+    bien_ban = refund_repo.get_by_booking(ma_dat_phong)
+    if not bien_ban:
+        raise HTTPException(status_code=404, detail="Chưa có biên bản hoàn tiền")
+
+    return render(request, "guest/refund_detail.html",
+                  title="Biên bản hoàn tiền",
+                  active_nav="host_bookings",
+                  booking=booking, bien_ban=bien_ban)
 
 # ---- Revenue ----
 

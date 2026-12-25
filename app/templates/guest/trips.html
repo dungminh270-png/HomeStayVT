@@ -42,7 +42,11 @@
                 Mã phiếu: <strong>{{ b.maDatPhong }}</strong> · {{ b.ngayNhanPhong }} → {{ b.ngayTraPhong }} ({{ b.soDemLuuTru }} đêm, {{ b.soLuongKhach }} khách)
               </div>
               <div class="text-sm mt-8">
-                Tổng tiền đã thanh toán: <strong class="text-primary">{{ b.tongTien|vnd }}</strong>
+                {% if b.trangThaiPhieu == "Chờ thanh toán" %}
+                  Tổng tiền: <strong class="text-primary">{{ b.tongTien|vnd }}</strong>
+                {% else %}
+                  Tổng tiền đã thanh toán: <strong class="text-primary">{{ b.tongTien|vnd }}</strong>
+                {% endif %}
               </div>
               {% if b.lyDoTuChoiHuy %}
                 <div class="text-xs text-muted mt-8">Ghi chú: {{ b.lyDoTuChoiHuy }}</div>
@@ -55,9 +59,9 @@
               {% if b.trangThaiPhieu == "Chờ thanh toán" %}
                 <a href="/trips/{{ b.maDatPhong }}/payment" class="btn btn--primary btn--sm">Thanh toán ngay</a>
               {% endif %}
-              <a href="/homestays/{{ b.maPhong }}" class="btn btn--outline btn--sm">Xem phòng</a>
-              {% if b.trangThaiPhieu != "Chờ thanh toán" %}
-              <button type="button"
+                <a href="/homestays/{{ b.maPhong }}" class="btn btn--outline btn--sm">Xem phòng</a>
+              {% if b.trangThaiPhieu in ("Chờ thanh toán", "Chờ chủ nhà duyệt", "Đã xác nhận") %}
+                <button type="button"
                       class="btn btn--danger btn--sm"
                       data-modal-open="modalCancel"
                       data-booking-id="{{ b.maDatPhong }}"
@@ -87,8 +91,11 @@
                   Gửi khiếu nại
                 </button>
               {% endif %}
-            {% else %}
+            {% elif tab == "cancelled" %}
               <a href="/homestays/{{ b.maPhong }}" class="btn btn--primary btn--sm">Đặt lại</a>
+              {% if b.trangThaiPhieu == "Đã hủy" and b.co_bien_ban %}
+                <a href="/trips/{{ b.maDatPhong }}/refund" class="btn btn--outline btn--sm">Xem biên bản hoàn tiền</a>
+              {% endif %}
             {% endif %}
           </div>
         </div>
@@ -102,9 +109,11 @@
   {% endif %}
 </div>
 
+
+
 <!-- Modal M17a: Hủy đặt phòng -->
 <div class="modal-backdrop" id="modalCancel">
-  <div class="modal-dialog">
+  <div class="modal-dialog" style="max-width:540px;">
     <div class="modal-header">
       <h3 class="modal-title">Hủy đặt phòng</h3>
       <button type="button" class="modal-close" data-modal-close>×</button>
@@ -112,20 +121,71 @@
     <form method="post" action="/trips/cancel">
       <div class="modal-body">
         <input type="hidden" name="ma_dat_phong" data-bind-booking-id>
-        <p class="text-sm mb-16">
-          Bạn đang yêu cầu hủy phiếu <strong data-bind-booking-id></strong> tại <strong data-bind-homestay></strong>.
-        </p>
-        <div class="alert alert--info">
-          Số tiền đã thanh toán: <strong data-bind-amount></strong>. Số tiền hoàn lại sẽ áp dụng theo chính sách hủy phòng.
+
+        <!-- Loading -->
+        <div id="cancelLoading" class="text-sm text-muted" style="text-align:center; padding:20px;">
+          Đang tính toán hoàn tiền...
         </div>
-        <div class="form-group" style="margin-bottom:0;">
-          <label class="form-label">Lý do hủy phòng *</label>
-          <textarea name="ly_do" class="form-control" placeholder="Nhập lý do hủy chuyến đi..." required></textarea>
+
+        <!-- Preview (ẩn ban đầu) -->
+        <div id="cancelPreview" style="display:none;">
+          <p class="text-sm mb-12">
+            Bạn đang yêu cầu hủy phiếu <strong data-bind-booking-id></strong> tại <strong data-bind-homestay></strong>.
+          </p>
+
+          <div class="card card--soft mb-12" style="padding:12px;">
+            <div class="summary-row">
+              <span class="text-muted">Trạng thái phiếu</span>
+              <span class="fw-600" id="cancelStatus">—</span>
+            </div>
+            <div class="summary-row">
+              <span class="text-muted">Ngày nhận → trả phòng</span>
+              <span id="cancelDates">—</span>
+            </div>
+            <div class="summary-row">
+              <span class="text-muted">Thời gian còn lại</span>
+              <span id="cancelTimeLeft">—</span>
+            </div>
+          </div>
+
+          <div class="card card--soft mb-12" style="padding:12px;">
+            <div class="text-xs text-muted mb-8"><strong>Chính sách hủy:</strong></div>
+            <div class="text-xs" id="cancelPolicy">—</div>
+          </div>
+
+          <div class="card card--soft mb-12" style="padding:12px;">
+            <div class="summary-row">
+              <span class="text-muted">Tổng tiền đã thanh toán</span>
+              <span class="fw-600" id="cancelTotal">—</span>
+            </div>
+            <div class="summary-row">
+              <span class="text-muted">Tỷ lệ hoàn áp dụng</span>
+              <span class="fw-700 text-primary" id="cancelRate">—</span>
+            </div>
+            <div class="summary-row">
+              <span class="text-muted">Số tiền hoàn cho khách</span>
+              <span class="fw-700" style="color:var(--status-teal-text);" id="cancelRefund">—</span>
+            </div>
+            <div class="summary-row" style="padding-bottom:0;">
+              <span class="text-muted">Số tiền chuyển chủ nhà</span>
+              <span class="fw-600" id="cancelHostAmount">—</span>
+            </div>
+          </div>
+
+          <div class="text-xs text-muted mb-12" id="cancelNote">—</div>
+
+          <div class="form-group" style="margin-bottom:0;">
+            <label class="form-label">Lý do hủy phòng *</label>
+            <textarea name="ly_do" class="form-control" placeholder="Nhập lý do hủy chuyến đi..." required></textarea>
+          </div>
         </div>
+
+        <!-- Error -->
+        <div id="cancelError" style="display:none;" class="alert alert--danger"></div>
       </div>
       <div class="modal-footer">
         <button type="button" class="btn btn--outline" data-modal-close>Đóng</button>
-        <button type="submit" class="btn btn--danger">Xác nhận hủy phòng</button>
+        <button type="submit" class="btn btn--danger" id="cancelSubmitBtn" disabled>Xác nhận hủy phòng</button>
       </div>
     </form>
   </div>
@@ -202,4 +262,68 @@
     </form>
   </div>
 </div>
+{% endblock %}
+{% block scripts %}
+<script>
+// Cancel preview: load refund info khi mở modal
+document.addEventListener('click', function(e) {
+  const btn = e.target.closest('[data-modal-open="modalCancel"]');
+  if (!btn) return;
+
+  const bookingId = btn.dataset.bookingId;
+  const loading = document.getElementById('cancelLoading');
+  const preview = document.getElementById('cancelPreview');
+  const errorDiv = document.getElementById('cancelError');
+  const submitBtn = document.getElementById('cancelSubmitBtn');
+
+  // Reset
+  loading.style.display = '';
+  preview.style.display = 'none';
+  errorDiv.style.display = 'none';
+  submitBtn.disabled = true;
+
+  fetch('/api/cancel-preview/' + bookingId)
+    .then(r => r.json())
+    .then(data => {
+      loading.style.display = 'none';
+
+      if (data.error) {
+        errorDiv.textContent = data.error;
+        errorDiv.style.display = '';
+        return;
+      }
+
+      preview.style.display = '';
+      submitBtn.disabled = false;
+
+      const fmt = (n) => Math.round(n).toLocaleString('vi-VN') + 'đ';
+
+      document.getElementById('cancelStatus').textContent = data.trangThaiPhieu;
+      document.getElementById('cancelDates').textContent = data.ngayNhanPhong + ' → ' + data.ngayTraPhong + ' (' + data.soDemLuuTru + ' đêm)';
+
+      if (data.daysLeft >= 1) {
+        document.getElementById('cancelTimeLeft').textContent = Math.floor(data.daysLeft) + ' ngày ' + Math.round(data.hoursLeft % 24) + ' giờ trước nhận phòng';
+      } else {
+        document.getElementById('cancelTimeLeft').textContent = Math.round(data.hoursLeft) + ' giờ trước nhận phòng';
+      }
+
+      document.getElementById('cancelPolicy').textContent = data.chinhSachHuy || 'Không có chính sách cụ thể.';
+      if (data.trangThaiPhieu === 'Chờ thanh toán') {
+        document.getElementById('cancelTotal').textContent = fmt(data.tongTien);
+        document.getElementById('cancelTotal').closest('.summary-row').querySelector('.text-muted').textContent = 'Tổng tiền';
+      } else {
+        document.getElementById('cancelTotal').textContent = fmt(data.tongTien);
+        document.getElementById('cancelTotal').closest('.summary-row').querySelector('.text-muted').textContent = 'Tổng tiền đã thanh toán';
+      }      document.getElementById('cancelRate').textContent = data.tyLeHoan + '%';
+      document.getElementById('cancelRefund').textContent = fmt(data.tienHoan);
+      document.getElementById('cancelHostAmount').textContent = fmt(data.tienChuNha);
+      document.getElementById('cancelNote').textContent = data.ghiChu;
+    })
+    .catch(err => {
+      loading.style.display = 'none';
+      errorDiv.textContent = 'Không thể tải thông tin hoàn tiền.';
+      errorDiv.style.display = '';
+    });
+});
+</script>
 {% endblock %}
