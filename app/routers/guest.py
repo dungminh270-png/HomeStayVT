@@ -2,6 +2,9 @@
 
 from datetime import datetime
 from urllib.parse import quote
+from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile
+from typing import Optional
+from app.services import booking_service, review_service
 from app.repositories import listing_repo, review_repo, booking_repo, refund_repo
 from fastapi import APIRouter, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
@@ -302,17 +305,35 @@ def view_refund(request: Request, ma_dat_phong: str):
 
 
 @router.post("/trips/review")
-def submit_review(request: Request, ma_dat_phong: str = Form(...),
-                  so_sao: int = Form(5), nhan_xet: str = Form(...)):
+async def submit_review(request: Request, ma_dat_phong: str = Form(...),
+                        so_sao: int = Form(5), nhan_xet: str = Form(...),
+                        hinh_anh: Optional[UploadFile] = File(default=None)):
     try:
         user = require_role(request, "Khách thuê")
     except _LoginRequired:
         return login_redirect()
+
+    # Xử lý ảnh
+    hinh_anh_path = None
+    if hinh_anh and hinh_anh.filename and hinh_anh.size and hinh_anh.size > 0:
+        try:
+            content = await hinh_anh.read()
+            review_service.validate_review_image(hinh_anh.filename, len(content))
+            hinh_anh_path = review_service.save_review_image(ma_dat_phong, hinh_anh.filename, content)
+        except review_service.ReviewError as e:
+            return RedirectResponse(
+                url=f"/trips?tab=completed&msg={quote(str(e))}&review_error=1&review_booking={ma_dat_phong}&review_stars={so_sao}&review_text={quote(nhan_xet)}",
+                status_code=303)
+
     try:
-        booking_service.submit_review(ma_dat_phong, user["maNguoiDung"], so_sao, nhan_xet)
-        return RedirectResponse(url=f"/trips?tab=completed&msg={quote('Cảm ơn bạn đã gửi đánh giá!')}", status_code=303)
-    except booking_service.BookingError as e:
-        return RedirectResponse(url=f"/trips?tab=completed&msg={quote(str(e))}", status_code=303)
+        review_service.submit_review(ma_dat_phong, user["maNguoiDung"], so_sao, nhan_xet, hinh_anh_path)
+        return RedirectResponse(
+            url=f"/trips?tab=completed&msg={quote('Cảm ơn bạn đã gửi đánh giá!')}",
+            status_code=303)
+    except review_service.ReviewError as e:
+        return RedirectResponse(
+            url=f"/trips?tab=completed&msg={quote(str(e))}&review_error=1&review_booking={ma_dat_phong}&review_stars={so_sao}&review_text={quote(nhan_xet)}",
+            status_code=303)
 
 
 @router.post("/trips/dispute")

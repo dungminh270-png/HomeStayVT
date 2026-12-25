@@ -1,4 +1,4 @@
-USE HomestayVT;
+﻿USE HomestayVT;
 GO
 
 -- ============================================================
@@ -9,7 +9,7 @@ DECLARE @hash VARCHAR(255) = '$2b$12$JoG3Zxb2ql8GhJJCQp.7Nuhiwn7dByRLDiRRvEDZZzd
 INSERT INTO NGUOIDUNG (maNguoiDung, hoTen, email, soDienThoai, matKhau, vaiTro, trangThaiTK, ngayTao) VALUES
 ('ND001', N'Mỹ Thuận',    'thuannguyen@email.com',   '0901234567', @hash, N'Khách thuê',      N'Hoạt động',     '2026-08-12'),
 ('ND002', N'Nguyễn Thị Kim Thoa','kimthoa@email.com',      '0912345678', @hash, N'Chủ nhà',         N'Hoạt động',     '2026-08-03'),
-('ND003', N'Thạch Minh Dũng',        'dungminh@email.com',    '0923456789', @hash, N'Chủ nhà',         N'Chờ xác minh',  '2026-12-10'),
+('ND003', N'Thạch Minh Dũng',        'dungminh270@email.com',    '0923456789', @hash, N'Chủ nhà',         N'Chờ xác minh',  '2026-12-10'),
 ('ND004', N'Trần Thu Hà',      'thuha@email.com',       '0934567890', @hash, N'Khách thuê',      N'Hoạt động',     '2026-10-21'),
 ('ND005', N'Lê Minh Quân',     'quan.le@email.com',     '0945678901', @hash, N'Khách thuê',      N'Hoạt động',     '2026-07-05'),
 ('ND006', N'Minh Khôi',   'minhkhoi@email.com',    '0956789012', @hash, N'Chủ nhà',         N'Hoạt động',     '2026-09-15'),
@@ -200,25 +200,25 @@ GO
 
 -- Phiếu đã thanh toán, chờ chủ nhà duyệt (hanDuyetPhieu năm 2027 để không bị expired)
 INSERT INTO PHIEUDATPHONG (maDatPhong, maKhachThue, maPhong, ngayLap, ngayNhanPhong, gioNhanPhong, ngayTraPhong, soDemLuuTru, soLuongKhach, tongTien, hoaHongNenTang, soTienThucNhan, trangThaiPhieu, yeuCauDacBiet, hanThanhToan, hanDuyetPhieu) VALUES
-('DP0112','ND001','P001','2026-12-20T09:15:00','2026-12-26','14:00','2026-12-28',2,4,4300000,430000,3870000,
+('DP0112','ND001','P001','2026-12-20T09:15:00','2026-12-26','14:00','2026-12-28',2,4,4300000,215000,4085000,
  N'Chờ chủ nhà duyệt', N'Gia đình có trẻ nhỏ, xin chuẩn bị thêm 1 bộ khăn tắm.',
  NULL, '2027-12-21T09:16:00'),
 
-('DP0115','ND004','P002','2026-12-21T14:30:00','2026-12-29','15:00','2026-12-31',2,3,1700000,170000,1530000,
+('DP0115','ND004','P002','2026-12-21T14:30:00','2026-12-29','15:00','2026-12-31',2,3,1700000,85000,1615000,
  N'Chờ chủ nhà duyệt', N'Check-in muộn khoảng 17h.',
  NULL, '2027-12-22T14:31:00');
 GO
 
 -- Phiếu đã xác nhận
 INSERT INTO PHIEUDATPHONG (maDatPhong, maKhachThue, maPhong, ngayLap, ngayNhanPhong, gioNhanPhong, ngayTraPhong, soDemLuuTru, soLuongKhach, tongTien, hoaHongNenTang, soTienThucNhan, trangThaiPhieu) VALUES
-('DP0108','ND001','P005','2026-12-15T10:00:00','2026-12-24','14:00','2026-12-25',1,2,680000,68000,612000,
+('DP0108','ND001','P005','2026-12-15T10:00:00','2026-12-24','14:00','2026-12-25',1,2,680000,34000,646000,
  N'Đã xác nhận');
 GO
 
 -- Phiếu hoàn tất
 INSERT INTO PHIEUDATPHONG (maDatPhong, maKhachThue, maPhong, ngayLap, ngayNhanPhong, gioNhanPhong, ngayTraPhong, soDemLuuTru, soLuongKhach, tongTien, hoaHongNenTang, soTienThucNhan, trangThaiPhieu) VALUES
-('DP0096','ND001','P001','2026-11-01T08:20:00','2026-11-06','14:00','2026-11-08',2,5,4300000,430000,3870000, N'Hoàn tất'),
-('DP0089','ND001','P003','2026-10-10T16:40:00','2026-10-18','14:00','2026-10-20',2,2,1440000,144000,1296000, N'Hoàn tất');
+('DP0096','ND001','P001','2026-11-01T08:20:00','2026-11-06','14:00','2026-11-08',2,5,4300000,215000,4085000, N'Hoàn tất'),
+('DP0089','ND001','P003','2026-10-10T16:40:00','2026-10-18','14:00','2026-10-20',2,2,1440000,72000,1368000, N'Hoàn tất')
 GO
 
 -- Phiếu đã hủy (cần cho biên bản BB0072 và hóa đơn HD0072)
@@ -227,9 +227,13 @@ INSERT INTO PHIEUDATPHONG (maDatPhong, maKhachThue, maPhong, ngayLap, ngayNhanPh
  N'Đã hủy', N'Thay đổi lịch trình công tác (hủy trước 5 ngày — hoàn 100%).');
 GO
 
+INSERT INTO PHIEUDATPHONG (maDatPhong, maKhachThue, maPhong, ngayLap, ngayNhanPhong, gioNhanPhong, ngayTraPhong, soDemLuuTru, soLuongKhach, tongTien, hoaHongNenTang, soTienThucNhan, trangThaiPhieu) VALUES
+('DP0085','ND001','P004','2026-09-20T09:00:00','2026-09-25','14:00','2026-09-27',2,3,1960000,98000,1862000, N'Hoàn tất');
+GO
+
 -- Phiếu chờ thanh toán (demo luồng mới, hanThanhToan xa để không bị auto-hủy)
 INSERT INTO PHIEUDATPHONG (maDatPhong, maKhachThue, maPhong, ngayLap, ngayNhanPhong, gioNhanPhong, ngayTraPhong, soDemLuuTru, soLuongKhach, tongTien, hoaHongNenTang, soTienThucNhan, trangThaiPhieu, hanThanhToan) VALUES
-('DP0118','ND005','P003','2027-01-05T10:00:00','2027-01-15','14:00','2027-01-17',2,2,1440000,144000,1296000,
+('DP0118','ND005','P003','2027-01-05T10:00:00','2027-01-15','14:00','2027-01-17',2,2,1440000,72000,1368000,
  N'Chờ thanh toán', '2027-12-31T23:59:00');
 GO
 
@@ -242,9 +246,9 @@ INSERT INTO HOADONTHANHTOAN (soHoaDon, maDatPhong, maGiaoDich, ngayLap, phuongTh
 ('HD0108','DP0108','GD20261215100001','2026-12-15T10:01:00', N'Thẻ tín dụng / ghi nợ',   680000, N'Đã thanh toán'),
 ('HD0096','DP0096','GD20261101082001','2026-11-01T08:21:00', N'Chuyển khoản ngân hàng', 4300000, N'Đã chuyển cho chủ nhà'),
 ('HD0089','DP0089','GD20261010164001','2026-10-10T16:41:00', N'Ví điện tử MoMo',        1440000, N'Đã chuyển cho chủ nhà'),
-('HD0072','DP0072','GD20260902110001','2026-09-02T11:01:00', N'Chuyển khoản ngân hàng', 1700000, N'Đã hoàn');
+('HD0072','DP0072','GD20260902110001','2026-09-02T11:01:00', N'Chuyển khoản ngân hàng', 1700000, N'Đã hoàn'),
+('HD0085','DP0085','GD20260920090001','2026-09-20T09:01:00', N'Ví điện tử MoMo',        1960000, N'Đã chuyển cho chủ nhà');
 GO
-
 -- ============================================================
 -- DANHGIA
 -- ============================================================
@@ -276,5 +280,5 @@ INSERT INTO BIENBANHOANTIEN (soBienBan, maKhieuNai, soHoaDon, maNguoiLap, ngayLa
  N'Hoàn qua phương thức thanh toán gốc');
 GO
 
-PRINT N'=== SEED HOÀN TẤT — Homestay VT ===';
+PRINT N'=== SEED HOÀN TẤT — HomeStay VT ===';
 GO

@@ -148,7 +148,8 @@ def admin_accounts(request: Request, filter: str = "all", q: str = ""):
 
 
 @router.post("/accounts/{ma_nd}/action")
-def admin_account_action(request: Request, ma_nd: str, action: str = Form(...)):
+def admin_account_action(request: Request, ma_nd: str,
+                         action: str = Form(...), ly_do: str = Form("")):
     try:
         _admin(request)
     except _LoginRequired:
@@ -158,10 +159,53 @@ def admin_account_action(request: Request, ma_nd: str, action: str = Form(...)):
     if not user:
         return RedirectResponse(url="/admin/accounts", status_code=303)
 
+    from app.services.email_service import send_host_approved_email, send_host_rejected_email
+
     if action == "verify":
+        # Kiểm tra đã xử lý chưa
+        from app.database import fetch_one
+        host_info = fetch_one("SELECT trangThaiXacMinh FROM CHUNHA WHERE maNguoiDung = ?", (ma_nd,))
+        if host_info and host_info["trangThaiXacMinh"] == "Đã xác minh":
+            return RedirectResponse(
+                url=f"/admin/accounts?msg={quote('Hồ sơ này đã được duyệt trước đó')}", status_code=303
+            )
+
         user_repo.update_status(ma_nd, "Hoạt động")
         user_repo.update_host_verification(ma_nd, "Đã xác minh")
-        msg = f"Đã xác minh tài khoản Chủ nhà {user['hoTen']}"
+
+        email_result = send_host_approved_email(user["hoTen"], user["email"])
+        if email_result.is_simulated:
+            msg = f"Đã duyệt hồ sơ Chủ nhà {user['hoTen']}. Email giả lập đã ghi vào outbox."
+        elif email_result.success:
+            msg = f"Đã duyệt hồ sơ Chủ nhà {user['hoTen']} và gửi email thông báo."
+        else:
+            msg = f"Đã duyệt hồ sơ Chủ nhà {user['hoTen']}. ⚠️ Email chưa gửi được: {email_result.message}"
+
+    elif action == "reject_host":
+        if not ly_do or not ly_do.strip():
+            return RedirectResponse(
+                url=f"/admin/accounts?filter=pending&msg={quote('Vui lòng nhập lý do không duyệt')}", status_code=303
+            )
+
+        # Kiểm tra đã xử lý chưa
+        from app.database import fetch_one
+        host_info = fetch_one("SELECT trangThaiXacMinh FROM CHUNHA WHERE maNguoiDung = ?", (ma_nd,))
+        if host_info and host_info["trangThaiXacMinh"] == "Bị từ chối xác minh":
+            return RedirectResponse(
+                url=f"/admin/accounts?msg={quote('Hồ sơ này đã bị từ chối trước đó')}", status_code=303
+            )
+
+        user_repo.update_status(ma_nd, "Đã khóa")
+        user_repo.update_host_verification(ma_nd, "Bị từ chối xác minh")
+
+        email_result = send_host_rejected_email(user["hoTen"], user["email"], ly_do.strip())
+        if email_result.is_simulated:
+            msg = f"Đã không duyệt hồ sơ {user['hoTen']}. Email giả lập đã ghi vào outbox."
+        elif email_result.success:
+            msg = f"Đã không duyệt hồ sơ {user['hoTen']} và gửi email thông báo."
+        else:
+            msg = f"Đã không duyệt hồ sơ {user['hoTen']}. ⚠️ Email chưa gửi được: {email_result.message}"
+
     elif action == "lock":
         user_repo.update_status(ma_nd, "Đã khóa")
         msg = f"Đã khóa tài khoản {user['hoTen']}"

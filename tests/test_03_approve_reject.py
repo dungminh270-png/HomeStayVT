@@ -8,8 +8,9 @@ from tests.helpers import *
 
 
 def _paid(ci, co):
-    b = create_booking(GUEST, ROOM, ci, co, 2)
-    return pay_booking(b["maDatPhong"], "Ví điện tử MoMo")
+    b = create_booking(GUEST, ROOM, ci, co, 2, "14:00")
+    pay_booking(b["maDatPhong"], "Ví điện tử MoMo")
+    return booking_repo.get_by_id(b["maDatPhong"])
 
 
 class TestApprove:
@@ -83,14 +84,18 @@ class TestExpiredApproval:
     def test_qua_han_duyet(self):
         b = _paid("2028-11-10", "2028-11-12")
         try:
+            execute("ALTER TABLE PHIEUDATPHONG NOCHECK CONSTRAINT CK_PHIEUDATPHONG_hanThanhToan", ())
+            execute("ALTER TABLE PHIEUDATPHONG NOCHECK CONSTRAINT CK_PHIEUDATPHONG_hanDuyet", ())
             execute(
                 """UPDATE PHIEUDATPHONG
-                   SET ngayLap = '2026-01-01 00:00:00',
-                       hanThanhToan = '2026-01-01 00:01:00',
-                       hanDuyetPhieu = '2026-01-01 00:00:01'
-                   WHERE maDatPhong = ?""",
+                SET ngayLap = '2026-01-01 00:00:00',
+                    hanThanhToan = '2026-01-01 00:01:00',
+                    hanDuyetPhieu = '2026-01-01 00:00:01'
+                WHERE maDatPhong = ?""",
                 (b["maDatPhong"],),
             )
+            execute("ALTER TABLE PHIEUDATPHONG WITH NOCHECK CHECK CONSTRAINT CK_PHIEUDATPHONG_hanThanhToan", ())
+            execute("ALTER TABLE PHIEUDATPHONG WITH NOCHECK CHECK CONSTRAINT CK_PHIEUDATPHONG_hanDuyet", ())
             from app.services.booking_service import check_expired_bookings
             check_expired_bookings()
             assert booking_repo.get_by_id(b["maDatPhong"])["trangThaiPhieu"] == "Đã hủy"

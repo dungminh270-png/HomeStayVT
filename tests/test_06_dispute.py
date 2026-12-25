@@ -12,7 +12,7 @@ from tests.helpers import *
 
 
 def _confirmed(ci, co):
-    b = create_booking(GUEST, ROOM, ci, co, 2)
+    b = create_booking(GUEST, ROOM, ci, co, 2, "14:00")
     pay_booking(b["maDatPhong"], "Chuyển khoản ngân hàng")
     approve_booking(b["maDatPhong"], HOST)
     return b
@@ -40,7 +40,7 @@ class TestSubmitDispute:
             cleanup_booking(b["maDatPhong"], ROOM, "2029-02-05", "2029-02-07")
 
     def test_chua_xac_nhan(self):
-        b = create_booking(GUEST, ROOM, "2029-02-10", "2029-02-12", 2)
+        b = create_booking(GUEST, ROOM, "2029-02-10", "2029-02-12", 2, "14:00")
         try:
             with pytest.raises(BookingError, match="đã xác nhận"):
                 submit_dispute(b["maDatPhong"], GUEST, "Test", "Test")

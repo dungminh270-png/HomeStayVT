@@ -42,11 +42,17 @@ def create_booking(ma_khach, ma_phong, checkin, checkout, guests, gio_nhan, yeu_
     if listing["trangThaiBaiDang"] != "Đã duyệt":
         raise BookingError("Homestay chưa được duyệt.")
 
+    # Kiểm tra chủ nhà không tự đặt phòng chính mình
+    if ma_khach == listing["maChuNha"]:
+        raise BookingError("Chủ nhà không thể đặt phòng chính mình.")
+
     d1 = datetime.strptime(checkin, "%Y-%m-%d").date()
     d2 = datetime.strptime(checkout, "%Y-%m-%d").date()
     nights = (d2 - d1).days
     if nights < 1:
         raise BookingError("Ngày trả phòng phải sau ngày nhận phòng.")
+    if guests < 1:
+        raise BookingError("Số khách tối thiểu là 1.")
     if guests > listing["sucChuaToiDa"]:
         raise BookingError(f"Tối đa {listing['sucChuaToiDa']} khách.")
 
@@ -54,7 +60,7 @@ def create_booking(ma_khach, ma_phong, checkin, checkout, guests, gio_nhan, yeu_
         raise BookingError("Phòng không còn trống trong khoảng ngày này.")
 
     total = float(listing["giaPhongDem"]) * nights
-    commission = round(total * 0.1)
+    commission = round(total * 0.05)
     net = total - commission
 
     ma_dp = booking_repo.next_id()
@@ -106,6 +112,11 @@ def pay_booking(ma_dat_phong, phuong_thuc, ma_giao_dich=None, ma_xac_nhan=None):
         if datetime.now() > han:
             raise BookingError("Phiếu đã quá hạn thanh toán.")
 
+    # Kiểm tra phương thức thanh toán
+    valid_methods = ["Chuyển khoản ngân hàng", "Ví điện tử MoMo", "Thẻ tín dụng / ghi nợ"]
+    if phuong_thuc not in valid_methods:
+        raise BookingError(f"Phương thức thanh toán không hợp lệ: {phuong_thuc}")
+    
     so_hd = invoice_repo.next_id()
     now = datetime.now()
     han_duyet = now + timedelta(hours=24)
@@ -349,8 +360,7 @@ def _parse_cancellation_policy(chinh_sach: str, days_left: float, hours_left: fl
                 return (0, f"Trong vòng {threshold_hours}h nhận phòng → không hoàn tiền.")
 
     # Nếu không match rule nào → rule cuối (thường là không hoàn)
-    last_pct = rules[-1][1]
-    return (last_pct, f"Áp dụng mức hoàn {last_pct}% theo chính sách.")
+    return (0, f"Hủy trong vòng {int(hours_left)}h trước nhận phòng, không hoàn tiền theo chính sách.")
 
 def cancel_booking(ma_dat_phong: str, ma_khach: str, ly_do: str) -> dict:
     """Hủy phiếu đặt phòng, tính hoàn tiền, lập biên bản."""
@@ -562,6 +572,9 @@ def check_expired_bookings():
         calendar_repo.update_range_status(
             b["maPhong"], str(b["ngayNhanPhong"])[:10], str(b["ngayTraPhong"])[:10], "Trống"
         )
+        invoice = invoice_repo.get_by_booking(b["maDatPhong"])
+        if invoice:
+            invoice_repo.update_status(invoice["soHoaDon"], "Đã hoàn")
 
     # Quá hạn duyệt 24 giờ (giữ logic cũ nếu có)
     expired_approval = fetch_all(
@@ -579,10 +592,10 @@ def check_expired_bookings():
         calendar_repo.update_range_status(
             b["maPhong"], str(b["ngayNhanPhong"])[:10], str(b["ngayTraPhong"])[:10], "Trống"
         )
+        invoice = invoice_repo.get_by_booking(b["maDatPhong"])
+        if invoice:
+            invoice_repo.update_status(invoice["soHoaDon"], "Đã hoàn")
+    
+    
 
 
-def _expire_payment(booking):
-    booking_repo.update_status(booking["maDatPhong"], "Đã hủy", ly_do="Quá hạn thanh toán (20 phút).")
-    calendar_repo.update_range_status(
-        booking["maPhong"], str(booking["ngayNhanPhong"]), str(booking["ngayTraPhong"]), "Trống"
-    )

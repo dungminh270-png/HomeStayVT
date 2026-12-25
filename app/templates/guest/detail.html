@@ -97,6 +97,13 @@
                 </div>
                 <div class="text-primary fw-700 text-sm mb-8">{{ "★" * rv.soSao }}{{ "☆" * (5 - rv.soSao) }}</div>
                 <p class="text-sm">{{ rv.nhanXet }}</p>
+                {% if rv.hinhAnhDinhKem %}
+                  <div class="mt-8">
+                    <img src="{{ rv.hinhAnhDinhKem }}" alt="Ảnh đánh giá"
+                        style="max-width:240px; max-height:160px; border-radius:var(--radius-sm); border:1px solid var(--border); cursor:pointer;"
+                        onclick="window.open(this.src, '_blank')">
+                  </div>
+                {% endif %}
               </div>
             {% endfor %}
           </div>

@@ -198,7 +198,7 @@
       <h3 class="modal-title">Viết đánh giá lưu trú</h3>
       <button type="button" class="modal-close" data-modal-close>×</button>
     </div>
-    <form method="post" action="/trips/review">
+    <form method="post" action="/trips/review" enctype="multipart/form-data">
       <div class="modal-body">
         <input type="hidden" name="ma_dat_phong" data-bind-booking-id>
         <input type="hidden" name="so_sao" id="reviewStarsInput" value="5">
@@ -206,14 +206,25 @@
           Đánh giá trải nghiệm của bạn tại <strong data-bind-homestay></strong> (phiếu <strong data-bind-booking-id></strong>).
         </p>
         <div class="form-group">
-          <label class="form-label">Số sao đánh giá</label>
-          <div class="star-picker" data-target="reviewStarsInput">
-            <span>★</span><span>★</span><span>★</span><span>★</span><span>★</span>
+          <label class="form-label">Số sao đánh giá *</label>
+          <div class="star-picker" id="starPicker">
+            <span data-star="1">★</span>
+            <span data-star="2">★</span>
+            <span data-star="3">★</span>
+            <span data-star="4">★</span>
+            <span data-star="5" class="active">★</span>
           </div>
         </div>
-        <div class="form-group" style="margin-bottom:0;">
+        <div class="form-group">
           <label class="form-label">Nhận xét chi tiết *</label>
-          <textarea name="nhan_xet" class="form-control" placeholder="Chia sẻ về không gian, vệ sinh, thái độ chủ nhà..." required></textarea>
+          <textarea name="nhan_xet" id="reviewTextarea" class="form-control" placeholder="Chia sẻ về không gian, vệ sinh, thái độ chủ nhà..." required></textarea>
+        </div>
+        <div class="form-group" style="margin-bottom:0;">
+          <label class="form-label">Ảnh đính kèm (JPG, PNG, WEBP — tối đa 5MB)</label>
+          <input type="file" name="hinh_anh" accept=".jpg,.jpeg,.png,.webp" class="form-control" id="reviewFileInput">
+          <div id="reviewFilePreview" class="mt-8" style="display:none;">
+            <img id="reviewPreviewImg" style="max-width:200px; max-height:140px; border-radius:var(--radius-sm); border:1px solid var(--border);">
+          </div>
         </div>
       </div>
       <div class="modal-footer">
@@ -325,5 +336,75 @@ document.addEventListener('click', function(e) {
       errorDiv.style.display = '';
     });
 });
+
+// Star picker
+(function() {
+  const picker = document.getElementById('starPicker');
+  const input = document.getElementById('reviewStarsInput');
+  if (!picker || !input) return;
+
+  const stars = picker.querySelectorAll('[data-star]');
+
+  function setStars(n) {
+    input.value = n;
+    stars.forEach(s => {
+      const v = parseInt(s.dataset.star);
+      s.style.color = v <= n ? '#F59E0B' : '#D1D5DB';
+      s.style.cursor = 'pointer';
+      s.style.fontSize = '28px';
+    });
+  }
+
+  // Init 5 sao
+  setStars(5);
+
+  stars.forEach(s => {
+    s.addEventListener('click', () => setStars(parseInt(s.dataset.star)));
+    s.addEventListener('mouseenter', () => {
+      const n = parseInt(s.dataset.star);
+      stars.forEach(ss => {
+        ss.style.color = parseInt(ss.dataset.star) <= n ? '#F59E0B' : '#D1D5DB';
+      });
+    });
+  });
+
+  picker.addEventListener('mouseleave', () => setStars(parseInt(input.value)));
+})();
+
+// File preview
+(function() {
+  const fileInput = document.getElementById('reviewFileInput');
+  const preview = document.getElementById('reviewFilePreview');
+  const previewImg = document.getElementById('reviewPreviewImg');
+  if (!fileInput || !preview || !previewImg) return;
+
+  fileInput.addEventListener('change', function() {
+    if (this.files && this.files[0]) {
+      const file = this.files[0];
+      // Validate client-side
+      const ext = file.name.split('.').pop().toLowerCase();
+      if (!['jpg', 'jpeg', 'png', 'webp'].includes(ext)) {
+        alert('Chỉ chấp nhận ảnh JPG, JPEG, PNG, WEBP.');
+        this.value = '';
+        preview.style.display = 'none';
+        return;
+      }
+      if (file.size > 5 * 1024 * 1024) {
+        alert('Ảnh vượt quá 5MB.');
+        this.value = '';
+        preview.style.display = 'none';
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        previewImg.src = e.target.result;
+        preview.style.display = '';
+      };
+      reader.readAsDataURL(file);
+    } else {
+      preview.style.display = 'none';
+    }
+  });
+})();
 </script>
 {% endblock %}

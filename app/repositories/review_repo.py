@@ -19,13 +19,12 @@ def get_by_booking(ma_dat_phong) -> dict | None:
     return fetch_one("SELECT * FROM DANHGIA WHERE maDatPhong = ?", (ma_dat_phong,))
 
 
-def create(ma_dg, ma_dat_phong, so_sao, nhan_xet=None):
+def create(ma_dg, ma_dat_phong, so_sao, nhan_xet=None, hinh_anh=None):
     execute(
-        """INSERT INTO DANHGIA (maDanhGia, maDatPhong, soSao, nhanXet, ngayDanhGia, nhanXacThuc)
-           VALUES (?, ?, ?, ?, CAST(GETDATE() AS DATE), 1)""",
-        (ma_dg, ma_dat_phong, so_sao, nhan_xet),
+        """INSERT INTO DANHGIA (maDanhGia, maDatPhong, soSao, nhanXet, hinhAnhDinhKem, ngayDanhGia, nhanXacThuc)
+           VALUES (?, ?, ?, ?, ?, CAST(GETDATE() AS DATE), 1)""",
+        (ma_dg, ma_dat_phong, so_sao, nhan_xet, hinh_anh),
     )
-
 
 def next_id() -> str:
     row = fetch_one("SELECT TOP 1 maDanhGia FROM DANHGIA ORDER BY maDanhGia DESC")

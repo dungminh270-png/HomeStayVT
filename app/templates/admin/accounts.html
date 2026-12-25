@@ -51,10 +51,16 @@
               {% if u.vaiTro == "Quản trị viên" %}
                 <span class="text-xs text-muted">—</span>
               {% elif u.trangThaiTK == "Chờ xác minh" %}
-                <form method="post" action="/admin/accounts/{{ u.maNguoiDung }}/action" style="display:inline;">
-                  <input type="hidden" name="action" value="verify">
-                  <button type="submit" class="btn btn--ghost btn--sm">Xác minh</button>
-                </form>
+                <div class="flex gap-4" style="flex-wrap:wrap;">
+                  <form method="post" action="/admin/accounts/{{ u.maNguoiDung }}/action" style="display:inline;">
+                    <input type="hidden" name="action" value="verify">
+                    <button type="submit" class="btn btn--primary btn--sm">Duyệt hồ sơ</button>
+                  </form>
+                  <button type="button" class="btn btn--danger btn--sm"
+                          onclick="openRejectModal('{{ u.maNguoiDung }}', '{{ u.hoTen }}')">
+                    Không duyệt
+                  </button>
+                </div>
               {% elif u.trangThaiTK == "Đã khóa" %}
                 <form method="post" action="/admin/accounts/{{ u.maNguoiDung }}/action" style="display:inline;">
                   <input type="hidden" name="action" value="unlock">
@@ -73,4 +79,40 @@
     </table>
   </div>
 </div>
+
+<!-- Modal: Không duyệt hồ sơ Chủ nhà -->
+<div class="modal-backdrop" id="modalRejectHost">
+  <div class="modal-dialog" style="max-width:480px;">
+    <div class="modal-header">
+      <h3 class="modal-title">Không duyệt hồ sơ Chủ nhà</h3>
+      <button type="button" class="modal-close" data-modal-close>×</button>
+    </div>
+    <form method="post" id="rejectHostForm">
+      <div class="modal-body">
+        <p class="text-sm mb-12">
+          Bạn đang từ chối hồ sơ của <strong id="rejectHostName"></strong>.
+          Email thông báo sẽ được gửi kèm lý do.
+        </p>
+        <input type="hidden" name="action" value="reject_host">
+        <div class="form-group" style="margin-bottom:0;">
+          <label class="form-label">Lý do không duyệt *</label>
+          <textarea name="ly_do" class="form-control" placeholder="VD: CCCD không rõ, thiếu giấy phép kinh doanh..." required></textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn--outline" data-modal-close>Hủy</button>
+        <button type="submit" class="btn btn--danger">Xác nhận không duyệt</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+function openRejectModal(maNd, hoTen) {
+  document.getElementById('rejectHostName').textContent = hoTen;
+  document.getElementById('rejectHostForm').action = '/admin/accounts/' + maNd + '/action';
+  document.getElementById('modalRejectHost').classList.add('open');
+}
+</script>
+
 {% endblock %}

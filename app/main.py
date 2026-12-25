@@ -11,7 +11,7 @@ from app.routers import admin, auth, guest, host
 BASE_DIR = Path(__file__).resolve().parent
 
 app = FastAPI(
-    title="Vũng Tàu Homestay",
+    title="HomeStay VT",
     description="Nền tảng đặt phòng homestay Vũng Tàu — kết nối SQL Server.",
     version="1.0.0",
 )
